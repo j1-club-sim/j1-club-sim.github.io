@@ -5547,7 +5547,7 @@ function renderSquadTab(uc) {
           ${isCap ? '<span class="px-1 py-0.5 rounded bg-amber-400 text-slate-950 text-[9px] font-black shrink-0">©</span>' : ''}
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <span title="機嫌 ${p.morale ?? 80}%" class="text-sm">${(p.morale ?? 80) < 50 ? '😠' : (p.morale ?? 80) < 70 ? '😐' : '😄'}</span>
+          <span title="コンディション（疲労 ${p.fatigue}%）" class="text-sm">${p.fatigue >= 70 ? '😫' : p.fatigue >= 35 ? '😐' : '😄'}</span>
           ${!p.starter && (p.benchStreak || 0) >= 2 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">控${p.benchStreak}</span>` : ''}
           <span class="text-[11px] ${p.fatigue > 55 ? 'text-rose-400' : 'text-emerald-400'}">疲労 ${p.fatigue}%</span>
           <span class="font-black text-sky-400 w-10 text-right">OVR ${p.ovr}</span>

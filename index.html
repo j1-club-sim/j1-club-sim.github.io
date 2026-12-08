@@ -1104,6 +1104,7 @@
                 <option value="4-2-3-1">4-2-3-1</option>
               </select>
               <button id="btn-pm-auto" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-amber-300 transition">✨ 最適スタメン</button>
+              <button id="btn-pm-auto-fresh" class="px-2.5 py-1.5 rounded-lg bg-teal-900/70 hover:bg-teal-800/70 border border-teal-600/60 text-[11px] font-bold text-teal-200 transition">🛌 疲労80%除外で編成</button>
             </div>
           </div>
 
@@ -1276,6 +1277,9 @@
             </div>
             <button id="btn-auto-best" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-600 transition">
               ✨ おまかせベストイレブン編成
+            </button>
+            <button id="btn-auto-best-fresh" class="w-full py-2.5 rounded-xl bg-teal-900/70 hover:bg-teal-800/70 text-xs font-bold text-teal-100 border border-teal-600/60 transition mt-2">
+              🛌 疲労80%以上を外して自動編成
             </button>
           </div>
 
@@ -2026,7 +2030,7 @@ function getRarity(ovr) {
   return { tier: 'R', stars: '★★★', cls: 'rarity-r', badge: 'text-sky-200 bg-sky-500/30 border-sky-300' };
 }
 
-function autoPickStarters(players, formationKey, clubObj = null) {
+function autoPickStarters(players, formationKey, clubObj = null, opts = {}) {
   const fm = FORMATIONS[formationKey] || FORMATIONS['4-4-2'];
   const roles = fm.roles || fm.slots;
   players.forEach(p => {
@@ -2036,23 +2040,32 @@ function autoPickStarters(players, formationKey, clubObj = null) {
   });
   const chosen = new Set();
   const lineupUids = new Array(roles.length).fill(null);
+  const fatigueCap = typeof opts.excludeFatigue === 'number' ? opts.excludeFatigue : null;
 
-  // Pick best-suited player for each tactical role slot
+  // Pick best-suited player for each tactical role slot.
+  // Injured players are never picked. With opts.excludeFatigue, players at or
+  // above that fatigue are skipped unless nobody else can fill the slot.
   roles.forEach((slotRole, idx) => {
     const slotPos = fm.slots[idx];
-    let best = null;
-    let bestScore = -9999;
-    players.forEach(p => {
-      if (chosen.has(p.uid)) return;
-      const fit = getRoleFit(p, slotRole);
-      const posBonus = p.pos === slotPos ? 25 : (slotPos === 'GK' || p.pos === 'GK' ? -200 : -15);
-      const fatWeight = p.pos === 'GK' ? 0.04 : 0.10;
-      const score = fit.score + posBonus + p.ovr * 2.5 - (p.fatigue || 0) * fatWeight;
-      if (score > bestScore) {
-        bestScore = score;
-        best = p;
-      }
-    });
+    const pickBest = (allowFatigued) => {
+      let best = null;
+      let bestScore = -9999;
+      players.forEach(p => {
+        if (chosen.has(p.uid)) return;
+        if ((p.injured || 0) > 0) return;
+        if (!allowFatigued && fatigueCap !== null && (p.fatigue || 0) >= fatigueCap) return;
+        const fit = getRoleFit(p, slotRole);
+        const posBonus = p.pos === slotPos ? 25 : (slotPos === 'GK' || p.pos === 'GK' ? -200 : -15);
+        const fatWeight = p.pos === 'GK' ? 0.04 : 0.10;
+        const score = fit.score + posBonus + p.ovr * 2.5 - (p.fatigue || 0) * fatWeight;
+        if (score > bestScore) {
+          bestScore = score;
+          best = p;
+        }
+      });
+      return best;
+    };
+    const best = pickBest(false) || pickBest(true);
     if (best) {
       best.starter = true;
       chosen.add(best.uid);
@@ -2063,13 +2076,42 @@ function autoPickStarters(players, formationKey, clubObj = null) {
   return lineupUids;
 }
 
+// Injured players must not stay in the starting eleven (e.g. hurt in the
+// previous round): swap each one for the best available player of the same
+// position group.
+function ensureNoInjuredStarters(uc) {
+  if (!uc || !Array.isArray(uc.players)) return;
+  uc.players.filter(p => (p.injured || 0) > 0 && p.starter).forEach(p => {
+    let sub = null;
+    let subScore = -Infinity;
+    uc.players.filter(x => !x.starter && (x.injured || 0) <= 0 && x.pos === p.pos).forEach(x => {
+      const s = x.ovr * 2.5 - (x.fatigue || 0) * (x.pos === 'GK' ? 0.04 : 0.10);
+      if (s > subScore) { subScore = s; sub = x; }
+    });
+    if (!sub && p.pos !== 'GK') {
+      uc.players.filter(x => !x.starter && (x.injured || 0) <= 0 && x.pos !== 'GK').forEach(x => {
+        const s = x.ovr * 2.5 - (x.fatigue || 0) * 0.10;
+        if (s > subScore) { subScore = s; sub = x; }
+      });
+    }
+    if (sub) {
+      p.starter = false;
+      sub.starter = true;
+      if (Array.isArray(uc.lineupUids)) {
+        const i = uc.lineupUids.indexOf(p.uid);
+        if (i >= 0) uc.lineupUids[i] = sub.uid;
+      }
+    }
+  });
+}
+
 // A promised start (from the unrest meeting) is guaranteed for the next match only:
 // swap the player in for the weakest starter of the same position group, judged by
 // the same ability/condition score autoPickStarters uses. After that match the flag
 // is cleared in the round resolution, so later selections are purely merit-based.
 function applyPromisedStarts(uc) {
   if (!uc || !Array.isArray(uc.players)) return;
-  uc.players.filter(p => p.promisedStart && !p.starter).forEach(p => {
+  uc.players.filter(p => p.promisedStart && !p.starter && (p.injured || 0) <= 0).forEach(p => {
     let drop = null;
     let dropScore = Infinity;
     uc.players.filter(x => x.starter && x.pos === p.pos && x.uid !== p.uid).forEach(x => {
@@ -4552,8 +4594,12 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
   const groundMult = 1 + (state.facilities.ground - 1) * 0.25;
   let unrestCandidate = null;
   let keptPromisePlayer = null;
+  const injuryReports = [];
+  const returnReports = [];
   const unrestCooldownOk = (state.round - (state.lastUnrestRound || 0)) >= 4;
   uc.players.forEach(p => {
+    const fatigueAtMatch = p.fatigue;
+    const isInjured = (p.injured || 0) > 0;
     const matchFatigue = p.starter ? (p.pos === 'GK' ? 5 : 10) : -14;
     p.fatigue = Math.max(0, Math.min(92, Math.round(p.fatigue + matchFatigue + plan.fatigue - medBonus - 6)));
     if (p.starter) {
@@ -4578,6 +4624,20 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
         unrestCandidate = p;
       }
     }
+    // Injury: playing a match at 80%+ fatigue risks a spell on the sidelines
+    // (20% at 80-84, 30% at 85-89, 40% at 90+). Injured players recover one
+    // round at a time and do not build up bench frustration while out.
+    if (isInjured) {
+      p.injured--;
+      p.benchStreak = 0;
+      if (p.injured === 0) returnReports.push(p);
+    } else if (p.starter && fatigueAtMatch >= 80) {
+      const chance = fatigueAtMatch >= 90 ? 0.40 : fatigueAtMatch >= 85 ? 0.30 : 0.20;
+      if (Math.random() < chance) {
+        p.injured = 2 + Math.floor(Math.random() * 3);
+        injuryReports.push(p);
+      }
+    }
     const growProb = (p.age <= 24 ? 0.30 : p.age <= 30 ? 0.14 : 0.05) * groundMult;
     if (plan.stat !== 'rec' && Math.random() < growProb) {
       if (plan.stat === 'atk' && p.pos !== 'GK') p.atk = Math.min(96, p.atk + 1);
@@ -4590,6 +4650,13 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
   const oppName = isHome ? a.short : h.short;
   const resText = won ? '勝利' : draw ? '引分' : '敗戦';
   state.news.unshift(`第${state.round}節 vs ${oppName} ${gh}-${ga}（${resText}）｜収支 ${net >= 0 ? '+' : ''}¥${net.toFixed(2)}億`);
+  injuryReports.forEach(p => {
+    state.news.unshift(`🏥 ${p.name}が試合で負傷し離脱（全治${p.injured}節の見込み）`);
+    showToast(`🏥 ${p.name}が負傷離脱…（全治${p.injured}節）`, 'rose');
+  });
+  returnReports.forEach(p => {
+    state.news.unshift(`🔰 ${p.name}が負傷から復帰しました`);
+  });
   if (state.news.length > 30) state.news.pop();
 
   state.pointsHistory.push({ round: state.round, pts: uc.stats.pts });
@@ -4835,7 +4902,7 @@ function renderPreMatchPanel() {
   showAllBtn.classList.remove('hidden');
   showAllBtn.textContent = preMatchShowAllPos ? `「${reqRole}」適性のみ` : '全控えを表示';
 
-  const benchAll = uc.players.filter(p => !p.starter);
+  const benchAll = uc.players.filter(p => !p.starter && (p.injured || 0) <= 0);
   const suitable = benchAll
     .map(p => ({ p, fit: getRoleFit(p, reqRole) }))
     .filter(x => preMatchShowAllPos || x.fit.level >= 1)
@@ -5006,6 +5073,7 @@ function prepareLiveMatch() {
   if (!fix) return;
   stopLiveLoops();
   applyPromisedStarts(state.clubs[state.userClubId]);
+  ensureNoInjuredStarters(state.clubs[state.userClubId]);
   const h = state.clubs[fix.home];
   const a = state.clubs[fix.away];
   const hCoords = FORMATIONS[h.formation].coords;
@@ -5473,7 +5541,7 @@ function renderMatchUI() {
   ).join('');
 
   const uc = state.clubs[state.userClubId];
-  const bench = uc.players.filter(p => !p.starter).sort((x, y) => y.ovr - x.ovr).slice(0, 4);
+  const bench = uc.players.filter(p => !p.starter && (p.injured || 0) <= 0).sort((x, y) => y.ovr - x.ovr).slice(0, 4);
   const tiredStarter = uc.players.filter(p => p.starter && p.pos !== 'GK').sort((x, y) => y.fatigue - x.fatigue)[0];
   const subEl = document.getElementById('m-sub-panel');
   if (!liveMatch.running || liveMatch.finished || liveMatch.subsLeft <= 0 || !bench.length || !tiredStarter) {
@@ -5549,6 +5617,7 @@ function renderSquadTab(uc) {
         <div class="flex items-center gap-1.5 shrink-0">
           <span title="コンディション（疲労 ${p.fatigue}%）" class="text-sm">${p.fatigue >= 70 ? '😫' : p.fatigue >= 35 ? '😐' : '😄'}</span>
           ${!p.starter && (p.benchStreak || 0) >= 2 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">控${p.benchStreak}</span>` : ''}
+          ${(p.injured || 0) > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-600/30 text-rose-200 font-bold">🏥離脱${p.injured}節</span>` : ''}
           <span class="text-[11px] ${p.fatigue > 55 ? 'text-rose-400' : 'text-emerald-400'}">疲労 ${p.fatigue}%</span>
           <span class="font-black text-sky-400 w-10 text-right">OVR ${p.ovr}</span>
         </div>
@@ -5563,6 +5632,11 @@ function renderSquadTab(uc) {
   document.querySelectorAll('.swap-row').forEach(btn => {
     btn.addEventListener('click', () => {
       const uid = btn.dataset.swapUid;
+      const clickedP = uc.players.find(p => p.uid === uid);
+      if (clickedP && (clickedP.injured || 0) > 0) {
+        showToast(`🏥 ${clickedP.name}は負傷離脱中です（あと${clickedP.injured}節）`, 'rose');
+        return;
+      }
       if (!selectedSwapId) {
         selectedSwapId = uid;
         document.getElementById('swap-hint').textContent = 'もう1人の選手を選んで入れ替えます';
@@ -5632,7 +5706,7 @@ function openPlayerDetailModal(uid) {
     </div>
     <div class="p-2 rounded-xl bg-slate-950 border border-slate-800">
       <div class="text-[10px] text-slate-400">疲労</div>
-      <div class="text-xs font-black ${p.fatigue > 55 ? 'text-rose-400' : 'text-emerald-400'} mt-0.5">${p.fatigue}%</div>
+      <div class="text-xs font-black ${p.fatigue > 55 ? 'text-rose-400' : 'text-emerald-400'} mt-0.5">${p.fatigue}%${(p.injured || 0) > 0 ? ` <span class="text-rose-300">🏥離脱${p.injured}節</span>` : ''}</div>
     </div>
     <div class="p-2 rounded-xl bg-slate-950 border border-slate-800">
       <div class="text-[10px] text-slate-400">士気</div>
@@ -6533,6 +6607,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const fix = getNextUserFixture();
     if (!fix) return;
     applyPromisedStarts(state.clubs[state.userClubId]);
+    ensureNoInjuredStarters(state.clubs[state.userClubId]);
     playSound('whistle');
     const h = state.clubs[fix.home];
     const a = state.clubs[fix.away];
@@ -6896,6 +6971,8 @@ window.addEventListener('DOMContentLoaded', () => {
         }
       });
     });
+    // A new season starts with a clean bill of health for everyone.
+    Object.values(state.clubs).forEach(c => c.players.forEach(p => { p.injured = 0; }));
     const returnedLoans = [];
     if (Array.isArray(state.loanedOut)) {
       state.loanedOut.forEach(lo => {
@@ -6994,11 +7071,24 @@ window.addEventListener('DOMContentLoaded', () => {
     const uc = state.clubs[state.userClubId];
     autoPickStarters(uc.players, uc.formation, uc);
     applyPromisedStarts(uc);
+    ensureNoInjuredStarters(uc);
     prepareLiveMatch();
     renderPreMatchPanel();
     renderSquadTab(uc);
     playSound('click');
     showToast('コンディション最適な先発11名に自動編成しました', 'emerald');
+  });
+  document.getElementById('btn-pm-auto-fresh').addEventListener('click', () => {
+    if (!state) return;
+    const uc = state.clubs[state.userClubId];
+    autoPickStarters(uc.players, uc.formation, uc, { excludeFatigue: 80 });
+    applyPromisedStarts(uc);
+    ensureNoInjuredStarters(uc);
+    prepareLiveMatch();
+    renderPreMatchPanel();
+    renderSquadTab(uc);
+    playSound('click');
+    showToast('疲労80%以上の選手を外して自動編成しました（代わりがいないポジションは除く）', 'emerald');
   });
   document.getElementById('btn-pm-event-kickoff').addEventListener('click', () => {
     playSound('click');
@@ -7078,9 +7168,20 @@ window.addEventListener('DOMContentLoaded', () => {
     const uc = state.clubs[state.userClubId];
     autoPickStarters(uc.players, uc.formation, uc);
     applyPromisedStarts(uc);
+    ensureNoInjuredStarters(uc);
     playSound('click');
     renderAll();
     showToast('ベストイレブンを自動編成しました', 'emerald');
+  });
+
+  document.getElementById('btn-auto-best-fresh').addEventListener('click', () => {
+    const uc = state.clubs[state.userClubId];
+    autoPickStarters(uc.players, uc.formation, uc, { excludeFatigue: 80 });
+    applyPromisedStarts(uc);
+    ensureNoInjuredStarters(uc);
+    playSound('click');
+    renderAll();
+    showToast('疲労80%以上の選手を外して自動編成しました（代わりがいないポジションは除く）', 'emerald');
   });
 
   ['tf-search', 'tf-pos', 'tf-sort'].forEach(id => {

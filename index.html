@@ -3143,6 +3143,78 @@ function showEventCinema(opts) {
 
 let lastPersonalEventType = null;
 
+// Shared signing flow for agent offers / scout recommendations: moves a player
+// from another J1 club to the user's club and shows the signing press conference.
+function signPlayerFromClub(fromClub, player, fee, uc) {
+  const idx = fromClub.players.findIndex(x => x.uid === player.uid);
+  if (idx < 0) return false;
+  const [pl] = fromClub.players.splice(idx, 1);
+  autoPickStarters(fromClub.players, fromClub.formation, fromClub);
+  pl.starter = false;
+  pl.morale = 92;
+  pl.benchStreak = 0;
+  pl.promisedStart = false;
+  uc.players.push(pl);
+  state.funds = Number((state.funds - fee).toFixed(2));
+  state.news.unshift(`🤝 移籍成立！${fromClub.short}から${pl.name}（OVR ${pl.ovr}）を¥${fee.toFixed(2)}億で獲得`);
+  saveGame(false);
+  renderAll();
+  showEventCinema({
+    theme: 'press',
+    badge: 'CONTRACT SIGNED｜新加入記者会見',
+    stamp: '移籍成立',
+    visualHTML: `<div class="w-12 h-12">${makeCrestSVG(uc)}</div>`,
+    subtitle: `${uc.name} 新戦力お披露目会見`,
+    title: `${pl.name} 完全移籍加入決定！`,
+    dialogue: `「${uc.name}の一員になれて光栄です。監督のサッカーにいち早くフィットして、サポーターの皆さんとタイトルを獲りたいです！」`,
+    chips: [`${pl.pos} #${pl.no}`, `OVR ${pl.ovr}`, `移籍金 ¥${fee.toFixed(2)}億`],
+    actions: [{ label: 'チームに合流させる', primary: true }]
+  });
+  return true;
+}
+
+// Japanese internationals currently playing overseas (for the return-to-Japan event).
+const RETURNEE_POOL = [
+  { name: '三笘薫', pos: 'MF', age: 29, club: 'ブライトン（英）', ovr: 85 },
+  { name: '久保建英', pos: 'MF', age: 25, club: 'レアル・ソシエダ（西）', ovr: 84 },
+  { name: '遠藤航', pos: 'MF', age: 33, club: 'リバプール（英）', ovr: 83 },
+  { name: '堂安律', pos: 'MF', age: 28, club: 'フランクフルト（独）', ovr: 83 },
+  { name: '上田綺世', pos: 'FW', age: 28, club: 'フェイエノールト（蘭）', ovr: 82 },
+  { name: '鎌田大地', pos: 'MF', age: 30, club: 'クリスタル・パレス（英）', ovr: 82 },
+  { name: '板倉滉', pos: 'DF', age: 29, club: 'アヤックス（蘭）', ovr: 82 },
+  { name: '伊藤洋輝', pos: 'DF', age: 27, club: 'バイエルン（独）', ovr: 82 },
+  { name: '南野拓実', pos: 'MF', age: 31, club: 'モナコ（仏）', ovr: 81 },
+  { name: '前田大然', pos: 'FW', age: 29, club: 'セルティック（蘇）', ovr: 81 },
+  { name: '鈴木彩艶', pos: 'GK', age: 24, club: 'パルマ（伊）', ovr: 81 },
+  { name: '菅原由勢', pos: 'DF', age: 26, club: 'ブレーメン（独）', ovr: 80 }
+];
+
+function makeReturneePlayer(def, uc) {
+  const ovr = def.ovr;
+  let atk = ovr, defs = ovr, pas = ovr, phy = ovr;
+  if (def.pos === 'GK') { atk = ovr - 32; defs = ovr + 3; pas = ovr - 4; phy = ovr - 1; }
+  else if (def.pos === 'DF') { atk = ovr - 10; defs = ovr + 3; pas = ovr - 2; phy = ovr + 2; }
+  else if (def.pos === 'MF') { atk = ovr - 1; defs = ovr - 3; pas = ovr + 3; phy = ovr - 1; }
+  else { atk = ovr + 4; defs = ovr - 22; pas = ovr - 3; phy = ovr + 1; }
+  const clamp = v => Math.max(30, Math.min(97, v));
+  const usedNos = new Set(uc.players.map(p => p.no));
+  let no = 2;
+  while (usedNos.has(no) && no < 99) no++;
+  const price = Number(Math.max(0.5, ((ovr - 63) * 0.22) + (def.age <= 24 ? 0.7 : 0)).toFixed(2));
+  const wage = Number(Math.max(0.012, (ovr - 60) * 0.0028).toFixed(3));
+  const base = { no, name: def.name, pos: def.pos, age: def.age };
+  return {
+    uid: `ret_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    originClubId: 'overseas', originClubShort: def.club, originClubName: def.club,
+    isType2: false,
+    no, name: def.name, pos: def.pos, role: inferPlayerRoles(base)[0], roles: inferPlayerRoles(base), age: def.age,
+    atk: clamp(atk), def: clamp(defs), pas: clamp(pas), phy: clamp(phy), ovr,
+    fatigue: 6, morale: 92, benchStreak: 0, promisedStart: false,
+    goals: 0, assists: 0, officialGoals: 0, officialAssists: 0,
+    price, wage, starter: false
+  };
+}
+
 function triggerRandomPersonalEvent(forced = false, category = 'all') {
   if (!state) return false;
   const uc = state.clubs[state.userClubId];
@@ -3157,17 +3229,18 @@ function triggerRandomPersonalEvent(forced = false, category = 'all') {
   const scorers = uc.players.filter(p => p.goals >= 1);
   const benched = uc.players.filter(p => !p.starter);
 
-  const allCandidates = ['sponsor_deal', 'combo', 'media_doc', 'legend_visit'];
+  const allCandidates = ['sponsor_deal', 'combo', 'media_doc', 'legend_visit', 'agent_offer', 'scout_request'];
   if (youngsters.length) allCandidates.push('awaken', 'abroad_loan');
   if (veterans.length && youngsters.length) allCandidates.push('mentor');
   if (stars.length) allCandidates.push('national', 'fan');
-  if (ownedStars.length) allCandidates.push('europe');
+  if (ownedStars.length) allCandidates.push('europe', 'domestic_offer');
+  if (state.funds >= 2.5) allCandidates.push('returnee');
   if (tiredList.length || starters.length) allCandidates.push('slump');
   if (scorers.length || stars.length) allCandidates.push('salary');
 
   const categoryMap = {
     training: ['awaken', 'mentor', 'combo', 'abroad_loan'],
-    front: ['sponsor_deal', 'europe', 'media_doc', 'salary'],
+    front: ['sponsor_deal', 'europe', 'domestic_offer', 'agent_offer', 'returnee', 'scout_request', 'media_doc', 'salary'],
     medical: ['slump', 'legend_visit', 'national', 'fan'],
     all: allCandidates
   };
@@ -3325,6 +3398,205 @@ function triggerRandomPersonalEvent(forced = false, category = 'all') {
           }
         }
       ]
+    });
+    return true;
+  }
+
+  if (type === 'domestic_offer') {
+    const pool = uc.players.filter(p => !p.isLoan && p.ovr >= 70);
+    if (!pool.length) return false;
+    const p = pool[Math.floor(Math.random() * pool.length)];
+    const others = Object.values(state.clubs).filter(c => c.id !== uc.id);
+    const bidder = others[Math.floor(Math.random() * others.length)];
+    const fee = Number(Math.max(0.5, p.price * (1.1 + Math.random() * 0.25)).toFixed(2));
+    showEventCinema({
+      theme: 'europe',
+      badge: 'DOMESTIC OFFER｜国内クラブ獲得オファー',
+      stamp: `¥${fee}億`,
+      visualHTML: '📩',
+      subtitle: `${bidder.name} から正式オファー到着`,
+      title: `${p.name}に${bidder.short}から国内移籍オファー！`,
+      dialogue: `「${bidder.name}から${p.name}への完全移籍オファー（移籍金 ¥${fee}億）が届きました。ライバルクラブへの流出は痛いですが、資金繰りとスカッドの若返りを考えれば検討の余地はあります。本人は『監督の判断に従います』と話しています。」`,
+      chips: [`${p.pos} ${p.name}`, `OVR ${p.ovr}`, `提示額 ¥${fee}億`, `移籍先 ${bidder.short}`],
+      actions: [
+        {
+          label: `移籍金 ¥${fee}億 で${bidder.short}へ放出する`,
+          primary: false,
+          onClick: () => {
+            const idx = uc.players.findIndex(x => x.uid === p.uid);
+            if (idx >= 0 && uc.players.length > 12) {
+              const [pl] = uc.players.splice(idx, 1);
+              pl.starter = false;
+              pl.promisedStart = false;
+              bidder.players.push(pl);
+              autoPickStarters(bidder.players, bidder.formation, bidder);
+              autoPickStarters(uc.players, uc.formation, uc);
+              state.funds = Number((state.funds + fee).toFixed(2));
+              state.news.unshift(`📩 ${p.name}が${bidder.name}へ完全移籍！移籍金 ¥${fee}億 を獲得`);
+              saveGame(false); renderAll();
+              showToast(`${p.name}を${bidder.short}へ放出し ¥${fee}億 を獲得`, 'emerald');
+            }
+          }
+        },
+        {
+          label: '年俸アップで慰留する（残留・資金-¥0.3億）',
+          primary: true,
+          onClick: () => {
+            state.funds = Number(Math.max(0, state.funds - 0.3).toFixed(2));
+            p.wage = Number((p.wage * 1.12).toFixed(3));
+            p.morale = 100;
+            state.news.unshift(`🔥 ${p.name}が${bidder.short}のオファーを断り${uc.short}残留を決断！`);
+            saveGame(false); renderAll();
+            showToast(`${p.name}の残留が決定！士気MAX`, 'emerald');
+          }
+        },
+        {
+          label: 'オファーを却下する（残留・機嫌-12）',
+          primary: false,
+          onClick: () => {
+            p.morale = Math.max(15, (p.morale ?? 80) - 12);
+            state.news.unshift(`⚠️ ${bidder.short}からの${p.name}獲得オファーを却下`);
+            saveGame(false); renderAll();
+            showToast('オファーを却下しました（選手の機嫌が少し低下）', 'rose');
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'agent_offer') {
+    const cands = [];
+    Object.values(state.clubs).forEach(c => {
+      if (c.id === uc.id || c.players.length <= 14) return;
+      c.players.forEach(pl => {
+        if (!pl.isLoan && !pl.starter && pl.ovr >= 72 && pl.ovr <= 86) cands.push({ pl, club: c });
+      });
+    });
+    if (!cands.length) return false;
+    const { pl, club } = cands[Math.floor(Math.random() * cands.length)];
+    const fee = Number(Math.max(0.4, pl.price * 0.9).toFixed(2));
+    showEventCinema({
+      theme: 'sign',
+      badge: 'AGENT CONTACT｜代理人からの売り込み',
+      stamp: '獲得の好機',
+      visualHTML: '🕴️',
+      subtitle: `${club.name}所属 ${pl.name} の代理人から連絡`,
+      title: `代理人が${pl.name}を売り込みに来た！`,
+      dialogue: `「監督、${club.short}の${pl.name}の代理人です。本人は出場機会を求めて移籍を希望しています。${club.short}も条件次第で放出に応じる構えで、移籍金 ¥${fee}億 なら今節中にも合意できます。いかがですか？」`,
+      chips: [`${pl.pos} ${pl.name}（${pl.age}歳）`, `OVR ${pl.ovr}`, `移籍金 ¥${fee}億`, `現所属 ${club.short}`],
+      actions: [
+        {
+          label: `¥${fee}億 で獲得に合意する`,
+          primary: true,
+          onClick: () => {
+            if (state.funds < fee) return showToast('移籍金が不足しています', 'rose');
+            signPlayerFromClub(club, pl, fee, uc);
+            showToast(`${pl.name}の獲得が合意に達しました！`, 'emerald');
+          }
+        },
+        { label: '今回は見送る', primary: false }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'returnee') {
+    const inGame = new Set();
+    Object.values(state.clubs).forEach(c => c.players.forEach(pl => inGame.add(pl.name)));
+    const pool = RETURNEE_POOL.filter(d => !inGame.has(d.name));
+    if (!pool.length) return false;
+    const def = pool[Math.floor(Math.random() * pool.length)];
+    const basePrice = Number(Math.max(0.5, ((def.ovr - 63) * 0.22) + (def.age <= 24 ? 0.7 : 0)).toFixed(2));
+    const fee = Number((basePrice * 1.25).toFixed(2));
+    showEventCinema({
+      theme: 'national',
+      badge: 'RETURN TO JAPAN｜海外組のJ復帰コンタクト',
+      stamp: '代表クラス来日',
+      visualHTML: '🇯🇵',
+      subtitle: `${def.club} ${def.name} の代理人から連絡`,
+      title: `日本代表 ${def.name} がJリーグ復帰を希望！`,
+      dialogue: `「監督、${def.club}の日本代表${def.name}の代理人です。本人は出場機会と代表でのアピールのため、Jリーグ復帰を真剣に考えています。移籍金 ¥${fee}億 で合意可能ですが、人気・実力ともに即戦力の大物です。獲得に動きますか？」`,
+      chips: [`${def.pos} ${def.name}（${def.age}歳）`, `OVR ${def.ovr}`, `移籍金 ¥${fee}億`, `現所属 ${def.club}`],
+      actions: [
+        {
+          label: `¥${fee}億 で獲得する（資金が必要）`,
+          primary: true,
+          onClick: () => {
+            if (state.funds < fee) return showToast('移籍金が不足しています', 'rose');
+            const pl = makeReturneePlayer(def, uc);
+            uc.players.push(pl);
+            state.funds = Number((state.funds - fee).toFixed(2));
+            state.fanSupport = Math.min(100, state.fanSupport + 5);
+            state.news.unshift(`🇯🇵 大物帰還！${def.club}から日本代表${pl.name}（OVR ${pl.ovr}）を¥${fee}億で獲得（支持率+5%）`);
+            saveGame(false);
+            renderAll();
+            showEventCinema({
+              theme: 'press',
+              badge: 'CONTRACT SIGNED｜新加入記者会見',
+              stamp: '電撃復帰',
+              visualHTML: `<div class="w-12 h-12">${makeCrestSVG(uc)}</div>`,
+              subtitle: `${uc.name} 新戦力お披露目会見`,
+              title: `${pl.name}、Jリーグ電撃復帰！`,
+              dialogue: `「日本のピッチに戻ってきました。${uc.name}でタイトルを獲るために全力を尽くします。サポーターの皆さん、熱い応援をお願いします！」`,
+              chips: [`${pl.pos} #${pl.no}`, `OVR ${pl.ovr}`, `移籍金 ¥${fee}億`],
+              actions: [{ label: 'チームに合流させる', primary: true }]
+            });
+          }
+        },
+        {
+          label: '条件が合わず見送る',
+          primary: false,
+          onClick: () => {
+            state.news.unshift(`📰 ${def.name}のJ復帰報道が過熱するも、${uc.short}は獲得を見送り`);
+            saveGame(false); renderAll();
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'scout_request') {
+    const groups = ['GK', 'DF', 'MF', 'FW'];
+    const groupInfo = groups.map(g => {
+      const st = uc.players.filter(p => p.starter && p.pos === g);
+      const avg = st.length ? st.reduce((s, p) => s + p.ovr, 0) / st.length : 0;
+      return { g, avg, depth: uc.players.filter(p => p.pos === g).length };
+    }).sort((a, b) => (a.avg - b.avg) || (a.depth - b.depth));
+    const weak = groupInfo[0];
+    const recs = [];
+    Object.values(state.clubs).forEach(c => {
+      if (c.id === uc.id || c.players.length <= 14) return;
+      c.players.forEach(pl => {
+        if (!pl.isLoan && pl.pos === weak.g) recs.push({ pl, club: c });
+      });
+    });
+    recs.sort((a, b) => b.pl.ovr - a.pl.ovr);
+    const top = recs.slice(0, 3);
+    if (!top.length) return false;
+    const actions = top.map(({ pl, club }) => {
+      const fee = Number(pl.price.toFixed(2));
+      return {
+        label: `${pl.name}（${club.short} / OVR ${pl.ovr}）を ¥${fee}億 で獲得する`,
+        primary: false,
+        onClick: () => {
+          if (state.funds < fee) return showToast('移籍金が不足しています', 'rose');
+          if (signPlayerFromClub(club, pl, fee, uc)) showToast(`編成担当の推薦通り${pl.name}を獲得！`, 'emerald');
+        }
+      };
+    });
+    actions.push({ label: '今は補強しない（編成担当に待ってもらう）', primary: false });
+    showEventCinema({
+      theme: 'facility',
+      badge: 'SCOUT REPORT｜編成担当からの補強提案',
+      stamp: '補強要請',
+      visualHTML: '📋',
+      subtitle: `チーム編成担当からの推薦リスト`,
+      title: `編成担当「${weak.g}の補強をお願いします」`,
+      dialogue: `「監督、編成担当です。現在のスカッドを分析したところ、最も手薄なのは【${weak.g}】です（先発平均OVR ${weak.avg.toFixed(1)}／在籍${weak.depth}名）。他クラブから獲得可能な推薦選手を3名リストアップしました。チームの底上げに、ぜひ獲得をお願いします。」`,
+      chips: [`弱点ポジション ${weak.g}`, `先発平均OVR ${weak.avg.toFixed(1)}`, ...top.map(({ pl, club }) => `${pl.name}（${club.short}）`)],
+      actions
     });
     return true;
   }

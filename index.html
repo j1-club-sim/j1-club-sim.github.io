@@ -165,6 +165,36 @@
     .cutin-slash-anim { animation: cutinSlash 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     .cutin-zoom-anim  { animation: cutinZoom  0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     .tactic-slide-anim { animation: tacticSlide 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    /* ===== Mobile optimization: phones up to 640px ===== */
+    @media (max-width: 640px) {
+      html, body { overflow-x: clip; }
+      body > div[id^="screen-"] { min-height: 100dvh; }
+      button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+      /* iOS Safari zooms on focus when a field is under 16px */
+      input, select, textarea { font-size: 16px !important; }
+      /* header info line: wrap instead of cutting off the stadium name */
+      #screen-game header div:has(> #hdr-stadium) { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.5; }
+      #hdr-stadium { white-space: nowrap; }
+      /* tab nav: compact swipeable tabs, no visible scrollbar */
+      #screen-game header nav { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+      #screen-game header nav::-webkit-scrollbar { display: none; }
+      #screen-game header nav .tab-btn { padding: 0.45rem 0.7rem; font-size: 11px; min-height: 36px; }
+      /* header buttons: comfortable tap targets */
+      #btn-save, #btn-back-title { min-height: 36px; }
+      #btn-mute { min-width: 36px; min-height: 36px; }
+      /* notch / home-bar safe areas */
+      #screen-game header { padding-top: env(safe-area-inset-top); }
+      #screen-game main { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+      /* cards: slimmer padding so content gets the width */
+      #screen-game .glass-card { padding: 14px; }
+      /* next-match card: label and venue stack instead of mid-word wrapping */
+      #tab-home div:has(> #home-venue) { flex-direction: column; align-items: flex-start; gap: 4px; }
+      #home-venue { white-space: nowrap; }
+      /* standings / data tables: every column fits, points included */
+      #tab-table .glass-card { padding: 12px; }
+      #tab-table table { font-size: 11px; }
+      #tab-table th, #tab-table td { padding: 6px 3px; }
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-rose-600 selection:text-white">

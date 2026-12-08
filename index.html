@@ -4319,7 +4319,13 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     const shuffled = [...uc.players].sort(() => Math.random() - 0.5);
     const p1 = shuffled[0];
     const p2 = shuffled[1];
-    const captain = uc.players.find(x => x.uid === uc.captainUid) || stars[0];
+    // The mediator must be a third party: never one of the two arguing.
+    // Prefer the captain; if the captain is one of the parties, the most
+    // senior remaining player steps in instead.
+    const bystanders = uc.players.filter(x => x.uid !== p1.uid && x.uid !== p2.uid);
+    const captain = bystanders.find(x => x.uid === uc.captainUid);
+    const mediator = captain || bystanders.slice().sort((a, b) => b.ovr - a.ovr || b.age - a.age)[0];
+    const mediatorName = mediator ? (captain ? `主将${mediator.name}` : mediator.name) : 'コーチ';
     showEventCinema({
       theme: 'alert',
       badge: 'FRICTION｜チーム内のいざこざ',
@@ -4342,14 +4348,14 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
           }
         },
         {
-          label: `主将${captain.name}に仲裁を任せる（主将士気+6／両者士気-2）`,
+          label: `${mediatorName}に仲裁を任せる（${mediator ? mediator.name : 'コーチ'}士気+6／両者士気-2）`,
           onClick: () => {
-            captain.morale = Math.min(100, (captain.morale ?? 80) + 6);
+            if (mediator) mediator.morale = Math.min(100, (mediator.morale ?? 80) + 6);
             p1.morale = Math.max(10, (p1.morale ?? 80) - 2);
             p2.morale = Math.max(10, (p2.morale ?? 80) - 2);
-            state.news.unshift(`💢 主将${captain.name}の仲裁で${p1.name}と${p2.name}の口論は収束`);
+            state.news.unshift(`💢 ${mediatorName}の仲裁で${p1.name}と${p2.name}の口論は収束`);
             saveGame(false); renderAll();
-            showToast('主将の仲裁で一件落着', 'emerald');
+            showToast('仲裁で一件落着', 'emerald');
           }
         },
         {

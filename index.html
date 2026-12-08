@@ -4248,7 +4248,7 @@ function startLiveMatch() {
   playSound('whistle');
   liveMatch.running = true;
   liveMatch.paused = false;
-  if (liveMatch.minute === 0) { liveMatch.commentary.unshift(`0' キックオフ！試合開始！`); document.getElementById('match-ft-summary')?.classList.add('hidden'); }
+  if (liveMatch.minute === 0) { liveMatch.commentary = liveMatch.commentary.filter(c => !c.includes('キックオフを待っています')); liveMatch.commentary.unshift(`0' キックオフ！試合開始！`); document.getElementById('match-ft-summary')?.classList.add('hidden'); }
   restartTickInterval();
   animatePitch();
   renderMatchUI();

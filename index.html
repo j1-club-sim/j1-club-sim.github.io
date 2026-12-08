@@ -3226,6 +3226,76 @@ function signPlayerFromClub(fromClub, player, fee, uc) {
 // Japanese internationals currently playing overseas (for the return-to-Japan event).
 // OVRs are set on the game's star scale (J1's best sit at 85-87): Europe's top-league
 // starters and Japan regulars belong at or above that ceiling.
+// Nationality of the foreign players in the base data (name -> country/flag).
+// Players not listed here are treated as Japanese; foreign-looking names
+// without an entry fall back to a generic "home country" call-up so a wrong
+// flag is never shown.
+const FOREIGN_NATIONALS = {
+  'レオ・セアラ': { country: 'ブラジル', flag: '🇧🇷' },
+  'キム・スンギュ': { country: '韓国', flag: '🇰🇷' },
+  'アレックス・ソウザ': { country: 'ブラジル', flag: '🇧🇷' },
+  'ウェベルトン': { country: 'ブラジル', flag: '🇧🇷' },
+  'ウェリック・ポポ': { country: 'ブラジル', flag: '🇧🇷' },
+  'ウェルトン': { country: 'ブラジル', flag: '🇧🇷' },
+  'ウーゴ': { country: 'ブラジル', flag: '🇧🇷' },
+  'エウベル': { country: 'ブラジル', flag: '🇧🇷' },
+  'エドゥアルド': { country: 'ブラジル', flag: '🇧🇷' },
+  'エベルトン・マセイオ': { country: 'ブラジル', flag: '🇧🇷' },
+  'エメルソン': { country: 'ブラジル', flag: '🇧🇷' },
+  'エリソン': { country: 'ブラジル', flag: '🇧🇷' },
+  'エンリケ・トレヴィザン': { country: 'ブラジル', flag: '🇧🇷' },
+  'オベルダン': { country: 'ブラジル', flag: '🇧🇷' },
+  'カピシャーバ': { country: 'ブラジル', flag: '🇧🇷' },
+  'ケヴィン・シルバ': { country: 'ブラジル', flag: '🇧🇷' },
+  'ジョアン・ペドロ': { country: 'ブラジル', flag: '🇧🇷' },
+  'ジョナタン・ジュニオール': { country: 'ブラジル', flag: '🇧🇷' },
+  'ダニーロ・ボザ': { country: 'ブラジル', flag: '🇧🇷' },
+  'チアゴ': { country: 'ブラジル', flag: '🇧🇷' },
+  'チアゴ・アンドラーデ': { country: 'ブラジル', flag: '🇧🇷' },
+  'チアゴ・サンタナ': { country: 'ブラジル', flag: '🇧🇷' },
+  'ディエゴ・ピトゥカ': { country: 'ブラジル', flag: '🇧🇷' },
+  'デイビッジ・シルバ': { country: 'ブラジル', flag: '🇧🇷' },
+  'パトリッキ': { country: 'ブラジル', flag: '🇧🇷' },
+  'ホシャ': { country: 'ブラジル', flag: '🇧🇷' },
+  'マテウス': { country: 'ブラジル', flag: '🇧🇷' },
+  'マテウス・インディオ': { country: 'ブラジル', flag: '🇧🇷' },
+  'マテウス・カストロ': { country: 'ブラジル', flag: '🇧🇷' },
+  'マテウス・サヴィオ': { country: 'ブラジル', flag: '🇧🇷' },
+  'マテウス・ジェズス': { country: 'ブラジル', flag: '🇧🇷' },
+  'マテウス・ブエノ': { country: 'ブラジル', flag: '🇧🇷' },
+  'マルクス・ヴィニシウス': { country: 'ブラジル', flag: '🇧🇷' },
+  'マルコ・トゥーリオ': { country: 'ブラジル', flag: '🇧🇷' },
+  'ヤン・マテウス': { country: 'ブラジル', flag: '🇧🇷' },
+  'ラファエル・エリアス': { country: 'ブラジル', flag: '🇧🇷' },
+  'ルカオ': { country: 'ブラジル', flag: '🇧🇷' },
+  'ルーカス・フェルナンデス': { country: 'ブラジル', flag: '🇧🇷' },
+  'レオ・ガウショ': { country: 'ブラジル', flag: '🇧🇷' },
+  'ウォン・ドゥジェ': { country: '韓国', flag: '🇰🇷' },
+  'オム・ジュヨン': { country: '韓国', flag: '🇰🇷' },
+  'オ・セフン': { country: '韓国', flag: '🇰🇷' },
+  'キム・テヒョン': { country: '韓国', flag: '🇰🇷' },
+  'キム・ヒョンウ': { country: '韓国', flag: '🇰🇷' },
+  'キム・ミンテ': { country: '韓国', flag: '🇰🇷' },
+  'チェ・ヘソク': { country: '韓国', flag: '🇰🇷' },
+  'チョン・カンミン': { country: '韓国', flag: '🇰🇷' },
+  'チョ・ユミン': { country: '韓国', flag: '🇰🇷' },
+  'ナ・サンホ': { country: '韓国', flag: '🇰🇷' },
+  'ノ・ヒョンジュン': { country: '韓国', flag: '🇰🇷' },
+  'パク・スンウク': { country: '韓国', flag: '🇰🇷' },
+  'イッサム・ジェバリ': { country: 'チュニジア', flag: '🇹🇳' },
+  'イーライ・アダムス': { country: 'オーストラリア', flag: '🇦🇺' },
+  'ジャクソン・アーバイン': { country: 'オーストラリア', flag: '🇦🇺' },
+  'オリオール・ロメウ': { country: 'スペイン', flag: '🇪🇸' },
+  'ハビ・エルナンデス': { country: 'スペイン', flag: '🇪🇸' },
+  'フアンペ': { country: 'スペイン', flag: '🇪🇸' },
+  'サミュエル・グスタフソン': { country: 'スウェーデン', flag: '🇸🇪' },
+  'チャヴリッチ': { country: 'セルビア', flag: '🇷🇸' },
+  'ディオン・クールズ': { country: 'マレーシア', flag: '🇲🇾' },
+  'ノーマン・キャンベル': { country: 'ジャマイカ', flag: '🇯🇲' },
+  'パブロ・サバック': { country: 'コロンビア', flag: '🇨🇴' },
+  'ヤクブ・スウォビィク': { country: 'ポーランド', flag: '🇵🇱' }
+};
+
 const RETURNEE_POOL = [
   { name: '三笘薫', pos: 'MF', age: 29, club: 'ブライトン（英）', ovr: 89 },
   { name: '上田綺世', pos: 'FW', age: 28, club: 'リール（仏）', ovr: 89 },
@@ -3717,11 +3787,40 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     const cands = uc.players.filter(p => !p.isLoan && !p.isType2 && p.ovr >= 72 && ((p.benchStreak || 0) >= 3 || (p.morale ?? 80) <= 55 || (p.age <= 25 && p.ovr >= 80 && !p.starter)));
     if (!cands.length) return false;
     const p = cands[Math.floor(Math.random() * cands.length)];
+    // The stated reason must match the player's actual situation: a benched
+    // player wants playing time, a starter with low morale wants a fresh
+    // start. "A bigger stage" only makes sense away from a top club, so it
+    // is never used for a domestic move from one.
+    const reason = (!p.starter || (p.benchStreak || 0) >= 3) ? 'playing_time' : 'unhappy';
+    // Destination: prefer a club where he would actually play (their best
+    // player in his position is clearly weaker than him).
     const others = Object.values(state.clubs).filter(c => c.id !== uc.id);
-    const destClub = others[Math.floor(Math.random() * others.length)];
+    const starterFit = others.filter(c => {
+      const best = Math.max(0, ...c.players.filter(x => x.pos === p.pos).map(x => x.ovr));
+      return best <= p.ovr - 2;
+    });
+    const destPool = starterFit.length ? starterFit : others;
+    const destClub = destPool[Math.floor(Math.random() * destPool.length)];
     const domFee = Number(p.price.toFixed(2));
     const loanFeeIn = Number(Math.max(0.05, p.price * 0.1).toFixed(2));
     const groupCount = uc.players.filter(x => x.pos === p.pos).length;
+    const myRank = getUserRank();
+    let dialogue;
+    if (reason === 'playing_time' && state.lastSeasonRank === 1) {
+      dialogue = `「監督、正直にお話しします。優勝したこのクラブには感謝しかありません。でも、ベンチに座ったままでは、選手として終われないんです。試合に出られる環境で、もう一度勝負させてください。移籍を認めてもらえませんか。」`;
+    } else if (reason === 'playing_time' && myRank <= 4) {
+      dialogue = `「監督、正直にお話しします。優勝争いをするチームにいながら自分の出番がないのは、正直つらいです。このクラブへの感謝はあります。でも、試合に出続けたいんです。移籍を認めてもらえませんか。」`;
+    } else if (reason === 'playing_time') {
+      dialogue = `「監督、正直にお話しします。このままベンチでは、試合勘も自信も失う一方なんです。出場機会のあるクラブでプレーしたいんです。移籍を認めてもらえませんか。」`;
+    } else {
+      dialogue = `「監督、正直にお話しします。最近、チームの中で自分の居場所を見失っています。このままではお互いのためにならないと思うんです。環境を変えて、再スタートさせてもらえませんか。」`;
+    }
+    const loanLabel = p.age <= 25
+      ? `期限付き移籍で${destClub.short}へ武者修行に出す（来季帰還・成長）`
+      : `期限付き移籍で${destClub.short}へ出す（出場機会のため／来季帰還）`;
+    const loanNews = p.age <= 25
+      ? `🛫 ${p.name}が武者修行へ！${destClub.name}へ期限付き移籍（レンタル料 ¥${loanFeeIn}億／来季成長して帰還予定）`
+      : `🛫 ${p.name}が出場機会を求めて${destClub.name}へ期限付き移籍（レンタル料 ¥${loanFeeIn}億／来季帰還予定）`;
     showEventCinema({
       theme: 'alert',
       badge: 'TRANSFER REQUEST｜選手からの移籍志願',
@@ -3729,7 +3828,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       visualHTML: `<div class="text-center"><div class="text-2xl">🧳</div><div class="text-[10px] font-black text-rose-400">#${p.no}</div></div>`,
       subtitle: `${uc.name} ${p.pos}｜本人が移籍を希望`,
       title: `${p.name}が移籍を直訴してきた！`,
-      dialogue: `「監督、正直にお話しします。自分はもっと大きな舞台で挑戦したいんです。このクラブへの感謝はあります。でも、選手としての時間を考えると、今が動く時期だと思っています。移籍を認めてもらえませんか。」`,
+      dialogue,
       chips: [`${p.pos} ${p.name}（${p.age}歳）`, `OVR ${p.ovr}`, `市場価値 ¥${domFee}億`, `移籍先候補 ${destClub.short}ほか`],
       actions: [
         {
@@ -3754,7 +3853,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
           }
         },
         {
-          label: `期限付き移籍で${destClub.short}へ武者修行に出す（来季帰還・成長）`,
+          label: loanLabel,
           primary: true,
           onClick: () => {
             const idx = uc.players.findIndex(x => x.uid === p.uid);
@@ -3766,7 +3865,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
               state.loanedOut.push({ player: pl, clubId: destClub.id, clubShort: destClub.short });
               autoPickStarters(uc.players, uc.formation, uc);
               state.funds = Number((state.funds + loanFeeIn).toFixed(2));
-              state.news.unshift(`🛫 ${p.name}が武者修行へ！${destClub.name}へ期限付き移籍（レンタル料 ¥${loanFeeIn}億／来季成長して帰還予定）`);
+              state.news.unshift(loanNews);
               saveGame(false); renderAll();
               showToast(`${p.name}を期限付き移籍で送り出しました`, 'emerald');
             } else {
@@ -3797,14 +3896,19 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
 
   if (type === 'national') {
     const p = stars[Math.floor(Math.random() * Math.min(3, stars.length))];
+    // The flag and the team name must match the player's own country.
+    const nat = FOREIGN_NATIONALS[p.name];
+    const foreignLooking = !nat && (p.name.includes('・') || /^[ァ-ヶー]+$/.test(p.name));
+    const natFlag = nat ? nat.flag : (foreignLooking ? '🌍' : '🇯🇵');
+    const natTeam = nat ? `${nat.country}代表` : (foreignLooking ? '母国代表' : '日本代表');
     showEventCinema({
       theme: 'national',
       badge: 'NATIONAL TEAM｜代表メンバー招集',
       stamp: '代表選出!!',
-      visualHTML: '🇯🇵',
+      visualHTML: natFlag,
       subtitle: `国際Aマッチ 代表メンバー発表`,
-      title: `${p.name}が代表メンバーに選出！`,
-      dialogue: `「${uc.name}での活躍が評価され、${p.name}が代表メンバーに招集されました！『クラブの代表として恥じないプレーを見せてきます！』と気合十分です。」`,
+      title: `${p.name}が${natTeam}メンバーに選出！`,
+      dialogue: `「${uc.name}での活躍が評価され、${p.name}が${natTeam}メンバーに招集されました！『クラブの代表として恥じないプレーを見せてきます！』と気合十分です。」`,
       chips: [`${p.pos} ${p.name}`, `OVR +1 成長`, `支持率 +4%`, `協賛ボーナス +¥0.4億`],
       actions: [
         {
@@ -3816,7 +3920,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
             p.morale = 100;
             state.fanSupport = Math.min(100, state.fanSupport + 4);
             state.funds = Number((state.funds + 0.4).toFixed(2));
-            state.news.unshift(`🇯🇵 ${p.name}が代表選出！国際経験を積みOVR ${p.ovr}へ成長`);
+            state.news.unshift(`${natFlag} ${p.name}が${natTeam}選出！国際経験を積みOVR ${p.ovr}へ成長`);
             saveGame(false); renderAll();
             showToast(`${p.name}が代表経験でOVR ${p.ovr}に成長！`, 'emerald');
           }
@@ -5025,6 +5129,7 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
 
   if (state.round > 38) {
     const finalRank = getUserRank();
+    state.lastSeasonRank = finalRank;
     const prize = finalRank === 1 ? 8.0 : finalRank <= 4 ? 4.0 : finalRank <= 10 ? 2.0 : 1.0;
     state.funds = Number((state.funds + prize).toFixed(2));
     if (finalRank === 1) state.pendingTitleCelebration = true;

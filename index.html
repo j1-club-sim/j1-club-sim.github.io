@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
   <title>J1 クラブ経営シミュレーター 2026/27｜公式データ準拠</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#020617" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="J1 Club Sim" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
@@ -214,6 +222,30 @@
     </div>
   </div>
 
+  <!-- Save Slot Modal -->
+  <div id="save-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass-card rounded-2xl max-w-md w-full p-5 border border-slate-700 max-h-[92dvh] overflow-y-auto">
+      <h3 id="save-modal-title" class="text-lg font-bold text-white mb-1">セーブスロット</h3>
+      <p id="save-modal-desc" class="text-[11px] text-slate-400 mb-4"></p>
+      <div id="save-slot-list" class="space-y-2.5"></div>
+      <div id="save-code-area" class="hidden mt-4">
+        <label class="text-[11px] font-bold text-slate-300">引き継ぎコード（端末を変えるときに使います）</label>
+        <textarea id="save-code-text" rows="4" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-slate-200 text-[10px] break-all" placeholder="ここにコードを貼り付けて「コードで復元」を押すか、「コードを発行」で表示します"></textarea>
+        <div class="flex gap-2 mt-2">
+          <select id="save-code-slot" class="px-2 py-2 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold">
+            <option value="1">スロット1</option>
+            <option value="2">スロット2</option>
+            <option value="3">スロット3</option>
+          </select>
+          <button id="btn-code-restore" class="flex-1 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">コードで復元</button>
+        </div>
+      </div>
+      <div class="flex justify-end mt-5">
+        <button id="save-modal-close" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold transition">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <!-- GACHA CINEMATIC OVERLAY -->
   <div id="gacha-cinema" class="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-slate-950/95 backdrop-blur-md">
     <canvas id="gacha-canvas" class="absolute inset-0 w-full h-full"></canvas>
@@ -317,6 +349,9 @@
           </button>
           <button id="btn-title-continue" class="hidden w-full py-3 rounded-2xl bg-emerald-600/90 hover:bg-emerald-500 border border-emerald-400/40 text-white font-bold text-sm transition shadow-lg shadow-emerald-950/40">
             ▶ CONTINUE｜前回のセーブから再開
+          </button>
+          <button id="btn-title-data" class="w-full py-2.5 rounded-2xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-600/50 text-slate-200 font-bold text-xs transition">
+            💾 データ管理｜スロット・引き継ぎコード
           </button>
         </div>
       </div>
@@ -1752,6 +1787,63 @@ function setBGM(track) {
     bgm.nextTime = audioCtx.currentTime + 0.06;
     if (!isMuted) bgm.gain.gain.linearRampToValueAtTime(0.55, audioCtx.currentTime + 0.5);
   }, 430);
+}
+
+// =========================================================================
+// 2c. CROWD AMBIENCE (synthesized stadium crowd for live matches)
+// =========================================================================
+let crowd = { src: null, gain: null, master: null, lfo: null, active: false };
+function startCrowd() {
+  try {
+    initAudio();
+    if (!audioCtx || crowd.active) return;
+    if (!bgmEnsureGraph()) return;
+    const len = audioCtx.sampleRate * 4;
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.03 * w) / 1.03; d[i] = last * 3.2; }
+    const src = audioCtx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const fl = audioCtx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 480;
+    const g = audioCtx.createGain(); g.gain.value = 0.0;
+    const master = audioCtx.createGain(); master.gain.value = isMuted ? 0 : 1;
+    src.connect(fl); fl.connect(g); g.connect(master); master.connect(audioCtx.destination);
+    const lfo = audioCtx.createOscillator(); lfo.frequency.value = 0.09;
+    const lfoG = audioCtx.createGain(); lfoG.gain.value = 0.006;
+    lfo.connect(lfoG); lfoG.connect(g.gain);
+    src.start(); lfo.start();
+    g.gain.linearRampToValueAtTime(0.022, audioCtx.currentTime + 2.5);
+    crowd = { src, gain: g, master, lfo, active: true };
+  } catch (e) {}
+}
+function crowdCheer(big) {
+  if (!crowd.active || !audioCtx || !crowd.gain) return;
+  try {
+    const g = crowd.gain.gain;
+    const now = audioCtx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(Math.max(g.value, 0.02), now);
+    if (big) {
+      g.linearRampToValueAtTime(0.16, now + 0.18);
+      g.setValueAtTime(0.16, now + 1.1);
+      g.linearRampToValueAtTime(0.022, now + 3.4);
+    } else {
+      g.linearRampToValueAtTime(0.07, now + 0.12);
+      g.linearRampToValueAtTime(0.022, now + 1.1);
+    }
+  } catch (e) {}
+}
+function stopCrowd() {
+  if (!crowd.active) return;
+  try {
+    const now = audioCtx.currentTime;
+    crowd.gain.gain.cancelScheduledValues(now);
+    crowd.gain.gain.setValueAtTime(crowd.gain.gain.value, now);
+    crowd.gain.gain.linearRampToValueAtTime(0.0, now + 0.8);
+    const c = crowd;
+    setTimeout(() => { try { c.src.stop(); c.lfo.stop(); } catch (e) {} }, 900);
+  } catch (e) {}
+  crowd = { src: null, gain: null, master: null, lfo: null, active: false };
 }
 
 // =========================================================================
@@ -3576,6 +3668,12 @@ function handleClubPick(clubId) {
 }
 
 function startNewGame(clubId, customSquad, customFunds = null) {
+  if (occupiedSlots().length === 0) { currentSlot = 1; startNewGameNow(clubId, customSquad, customFunds); return; }
+  pendingNewGame = { clubId, customSquad, customFunds };
+  openSaveModal('new');
+}
+
+function startNewGameNow(clubId, customSquad, customFunds = null) {
   const clubs = {};
   OFFICIAL_CLUBS.forEach(oc => {
     const players = oc.players.map((p, idx) => {
@@ -3669,21 +3767,178 @@ function startNewGame(clubId, customSquad, customFunds = null) {
   });
 }
 
+// =========================================================================
+// 4b. SAVE SLOTS (3 slots + previous-generation backup + transfer code)
+// =========================================================================
+const SAVE_SLOT_COUNT = 3;
+let currentSlot = 1;
+let pendingNewGame = null;
+const slotKey = n => `j1_sakatsuku_2026_slot${n}`;
+const slotPrevKey = n => `j1_sakatsuku_2026_slot${n}_prev`;
+
+function parseSaveRaw(raw) {
+  if (!raw) return null;
+  try {
+    const obj = JSON.parse(raw);
+    const st = obj && obj.state && obj.state.clubs ? obj.state : obj;
+    if (!st || !st.clubs || !st.userClubId || !st.clubs[st.userClubId]) return null;
+    return { state: st, savedAt: obj && obj.savedAt ? obj.savedAt : null };
+  } catch (e) { return null; }
+}
+function readSlot(n) {
+  try {
+    const main = parseSaveRaw(localStorage.getItem(slotKey(n)));
+    if (main) return { ...main, fromPrev: false };
+    const prev = parseSaveRaw(localStorage.getItem(slotPrevKey(n)));
+    if (prev) return { ...prev, fromPrev: true };
+  } catch (e) {}
+  return null;
+}
+function occupiedSlots() {
+  const out = [];
+  for (let n = 1; n <= SAVE_SLOT_COUNT; n++) if (readSlot(n)) out.push(n);
+  return out;
+}
+function slotSummaryText(n) {
+  const s = readSlot(n);
+  if (!s) return '空きスロット';
+  const uc = s.state.clubs[s.state.userClubId];
+  const mgr = s.state.managerName || uc.manager || '監督';
+  const when = s.savedAt ? new Date(s.savedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '日時不明';
+  return `${uc.short}｜第${s.state.round}節｜${mgr}監督｜${when}${s.fromPrev ? '（予備データ）' : ''}`;
+}
+function migrateLegacySave() {
+  try {
+    if (!localStorage.getItem(slotKey(1)) && localStorage.getItem(SAVE_KEY)) {
+      localStorage.setItem(slotKey(1), localStorage.getItem(SAVE_KEY));
+    }
+  } catch (e) {}
+}
+
 function saveGame(notify = true) {
   if (!state) return;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-    if (notify) showToast('セーブデータを保存しました', 'emerald');
+    const prev = localStorage.getItem(slotKey(currentSlot));
+    if (prev) localStorage.setItem(slotPrevKey(currentSlot), prev);
+    localStorage.setItem(slotKey(currentSlot), JSON.stringify({ v: 3, savedAt: new Date().toISOString(), state }));
+    if (notify) showToast(`スロット${currentSlot}に保存しました`, 'emerald');
   } catch (e) {
     if (notify) showToast('ブラウザ設定により保存できませんでした', 'rose');
   }
 }
 
-function loadGame() {
+let saveModalMode = 'manage';
+function openSaveModal(mode) {
+  saveModalMode = mode || 'manage';
+  const title = document.getElementById('save-modal-title');
+  const desc = document.getElementById('save-modal-desc');
+  const codeArea = document.getElementById('save-code-area');
+  if (saveModalMode === 'load') { title.textContent = 'つづきから｜スロット選択'; desc.textContent = '再開するセーブデータを選んでください。'; codeArea.classList.add('hidden'); }
+  else if (saveModalMode === 'new') { title.textContent = '新規スタート｜保存先スロット'; desc.textContent = '新しいゲームの保存先を選んでください。データのあるスロットは上書きされます。'; codeArea.classList.add('hidden'); }
+  else { title.textContent = 'データ管理'; desc.textContent = 'セーブは自動で1世代前まで予備が残ります。引き継ぎコードで別の端末へ移せます。'; codeArea.classList.remove('hidden'); }
+  renderSaveSlotList();
+  const modal = document.getElementById('save-modal');
+  modal.classList.remove('hidden'); modal.classList.add('flex');
+}
+function closeSaveModal() {
+  const m = document.getElementById('save-modal');
+  m.classList.add('hidden'); m.classList.remove('flex');
+}
+function renderSaveSlotList() {
+  const list = document.getElementById('save-slot-list');
+  if (!list) return;
+  list.innerHTML = [1, 2, 3].map(n => {
+    const has = !!readSlot(n);
+    let action = '';
+    if (saveModalMode === 'load') action = has ? `<button data-slot-load="${n}" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">このデータで始める</button>` : '<span class="text-[10px] text-slate-500">データなし</span>';
+    else if (saveModalMode === 'new') action = `<button data-slot-new="${n}" class="px-3 py-2 rounded-lg ${has ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'} text-white text-xs font-bold transition">${has ? '上書きして始める' : 'ここに始める'}</button>`;
+    else action = has ? `<div class="flex gap-1.5">
+        <button data-slot-code="${n}" class="px-2.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold transition">コード発行</button>
+        <button data-slot-file="${n}" class="px-2.5 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-bold transition">ファイル書出</button>
+        <button data-slot-del="${n}" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-rose-700 text-slate-300 text-[11px] font-bold transition">削除</button>
+      </div>` : '<span class="text-[10px] text-slate-500">データなし</span>';
+    return `<div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-950/70 border ${n === currentSlot && has ? 'border-emerald-500/50' : 'border-slate-800'}">
+      <div class="min-w-0">
+        <div class="text-[10px] font-black text-slate-400">SLOT ${n}${n === currentSlot && has ? '｜使用中' : ''}</div>
+        <div class="text-xs font-bold text-white truncate">${slotSummaryText(n)}</div>
+      </div>
+      <div class="shrink-0">${action}</div>
+    </div>`;
+  }).join('');
+  list.querySelectorAll('[data-slot-load]').forEach(b => b.addEventListener('click', () => { closeSaveModal(); loadGame(Number(b.dataset.slotLoad)); }));
+  list.querySelectorAll('[data-slot-new]').forEach(b => b.addEventListener('click', () => {
+    const n = Number(b.dataset.slotNew);
+    const go = () => { closeSaveModal(); currentSlot = n; const p = pendingNewGame; pendingNewGame = null; if (p) startNewGameNow(p.clubId, p.customSquad, p.customFunds); };
+    if (readSlot(n)) openModal('上書きの確認', `スロット${n}のデータを消して新しく始めますか？`, go); else go();
+  }));
+  list.querySelectorAll('[data-slot-code]').forEach(b => b.addEventListener('click', () => issueTransferCode(Number(b.dataset.slotCode))));
+  list.querySelectorAll('[data-slot-file]').forEach(b => b.addEventListener('click', () => downloadSlotFile(Number(b.dataset.slotFile))));
+  list.querySelectorAll('[data-slot-del]').forEach(b => b.addEventListener('click', () => {
+    const n = Number(b.dataset.slotDel);
+    openModal('削除の確認', `スロット${n}のセーブデータ（予備含む）を削除しますか？`, () => { try { localStorage.removeItem(slotKey(n)); localStorage.removeItem(slotPrevKey(n)); } catch (e) {} renderSaveSlotList(); refreshContinueUI(); showToast(`スロット${n}を削除しました`, 'emerald'); });
+  }));
+}
+function issueTransferCode(n) {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return false;
-    state = JSON.parse(raw);
+    const raw = localStorage.getItem(slotKey(n)) || localStorage.getItem(slotPrevKey(n));
+    if (!raw) return showToast('データがありません', 'rose');
+    const code = btoa(unescape(encodeURIComponent(raw)));
+    const ta = document.getElementById('save-code-text');
+    ta.value = code;
+    document.getElementById('save-code-slot').value = String(n);
+    ta.select();
+    if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
+    showToast(`スロット${n}の引き継ぎコードを表示しました`, 'emerald');
+  } catch (e) { showToast('コードの発行に失敗しました', 'rose'); }
+}
+function restoreFromCode() {
+  const code = document.getElementById('save-code-text').value.trim();
+  const n = Number(document.getElementById('save-code-slot').value);
+  if (!code) return showToast('コードを貼り付けてください', 'rose');
+  try {
+    const raw = decodeURIComponent(escape(atob(code.replace(/\s+/g, ''))));
+    if (!parseSaveRaw(raw)) return showToast('コードの内容が正しくありません', 'rose');
+    const prev = localStorage.getItem(slotKey(n));
+    if (prev) localStorage.setItem(slotPrevKey(n), prev);
+    localStorage.setItem(slotKey(n), raw);
+    renderSaveSlotList(); refreshContinueUI();
+    showToast(`スロット${n}に復元しました`, 'emerald');
+  } catch (e) { showToast('コードの内容が正しくありません', 'rose'); }
+}
+function downloadSlotFile(n) {
+  try {
+    const raw = localStorage.getItem(slotKey(n)) || localStorage.getItem(slotPrevKey(n));
+    if (!raw) return showToast('データがありません', 'rose');
+    const blob = new Blob([raw], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `j1-club-sim_slot${n}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) { showToast('書き出しに失敗しました', 'rose'); }
+}
+function refreshContinueUI() {
+  migrateLegacySave();
+  const occ = occupiedSlots();
+  const contBtn = document.getElementById('btn-title-continue');
+  if (contBtn) {
+    if (!occ.length) contBtn.classList.add('hidden');
+    else {
+      contBtn.classList.remove('hidden');
+      contBtn.textContent = occ.length === 1 ? `▶ CONTINUE｜${slotSummaryText(occ[0])}` : '▶ CONTINUE｜スロットを選んで再開';
+    }
+  }
+  const loadBtn = document.getElementById('btn-load-save');
+  if (loadBtn) loadBtn.classList.toggle('hidden', !occ.length);
+}
+
+function loadGame(slotNum) {
+  try {
+    const n = slotNum || currentSlot;
+    const data = readSlot(n);
+    if (!data) { showToast('セーブデータが見つかりません', 'rose'); return false; }
+    currentSlot = n;
+    state = data.state;
     state.schedule = generateSchedule();
     Object.values(state.clubs).forEach(c => c.players.forEach(p => {
       if (typeof p.morale !== 'number') p.morale = 80;
@@ -4362,6 +4617,7 @@ function startLiveMatch() {
   if (liveMatch.running && !liveMatch.paused) return;
   playSound('whistle');
   setBGM('match');
+  startCrowd();
   liveMatch.running = true;
   liveMatch.paused = false;
   if (liveMatch.minute === 0) { liveMatch.commentary = liveMatch.commentary.filter(c => !c.includes('キックオフを待っています')); liveMatch.commentary.unshift(`0' キックオフ！試合開始！`); document.getElementById('match-ft-summary')?.classList.add('hidden'); }
@@ -4411,9 +4667,11 @@ function tickMatchMinute() {
         if (as) as.assists++;
         liveMatch.commentary.unshift(`${liveMatch.minute}' ⚽ GOAL!! ${h.short} ${shooter.name}${as ? `（アシスト ${as.name}）` : ''}`);
         triggerGoalBanner(`${h.short} #${shooter.no} ${shooter.name}`);
+        crowdCheer(true);
       } else if (Math.random() < 0.45) {
         liveMatch.sotH++;
         liveMatch.commentary.unshift(`${liveMatch.minute}' ${h.short} ${shooter.name}の枠内シュート！相手GKが好セーブ。`);
+        crowdCheer(false);
       }
     } else {
       liveMatch.shotsA++;
@@ -4426,9 +4684,11 @@ function tickMatchMinute() {
         if (as) as.assists++;
         liveMatch.commentary.unshift(`${liveMatch.minute}' ⚽ GOAL!! ${a.short} ${shooter.name}${as ? `（アシスト ${as.name}）` : ''}`);
         triggerGoalBanner(`${a.short} #${shooter.no} ${shooter.name}`);
+        crowdCheer(true);
       } else if (Math.random() < 0.45) {
         liveMatch.sotA++;
         liveMatch.commentary.unshift(`${liveMatch.minute}' ${a.short} ${shooter.name}の鋭いシュート！GKが弾き出す。`);
+        crowdCheer(false);
       }
     }
   } else if (liveMatch.minute === 45) {
@@ -4441,6 +4701,7 @@ function tickMatchMinute() {
     stopLiveLoops();
     playSound('whistle');
     setBGM('menu');
+    stopCrowd();
     liveMatch.commentary.unshift(`90' 試合終了！ ${h.short} ${liveMatch.scoreH} - ${liveMatch.scoreA} ${a.short}`);
     const ftWrap = document.getElementById('match-ft-summary');
     if (ftWrap) {
@@ -4611,11 +4872,7 @@ function renderClubSelection() {
     btn.addEventListener('click', () => handleClubPick(btn.dataset.pickClub));
   });
 
-  try {
-    if (localStorage.getItem(SAVE_KEY)) {
-      document.getElementById('btn-load-save').classList.remove('hidden');
-    }
-  } catch (e) {}
+  refreshContinueUI();
 }
 
 function renderAll() {
@@ -5412,20 +5669,8 @@ function initTitleScreen() {
     ).join('');
   }
 
-  // Check existing save for Continue button
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const uc = parsed.clubs?.[parsed.userClubId];
-      const mgr = parsed.managerName || uc?.manager || '監督';
-      const contBtn = document.getElementById('btn-title-continue');
-      if (contBtn && uc) {
-        contBtn.classList.remove('hidden');
-        contBtn.textContent = `▶ CONTINUE｜${uc.short}（第${parsed.round}節・${mgr}監督）`;
-      }
-    }
-  } catch (e) {}
+  // Check existing save slots for Continue button
+  refreshContinueUI();
 
   // Title canvas stadium floodlight & particle animation
   const canvas = document.getElementById('title-canvas');
@@ -5574,8 +5819,13 @@ window.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btn-title-continue').addEventListener('click', () => {
     playSound('click');
-    loadGame();
+    const occ = occupiedSlots();
+    if (occ.length === 1) loadGame(occ[0]);
+    else if (occ.length > 1) openSaveModal('load');
   });
+  document.getElementById('btn-title-data').addEventListener('click', () => { playSound('click'); openSaveModal('manage'); });
+  document.getElementById('save-modal-close').addEventListener('click', () => { playSound('click'); closeSaveModal(); pendingNewGame = null; });
+  document.getElementById('btn-code-restore').addEventListener('click', () => { playSound('click'); restoreFromCode(); });
 
   document.getElementById('btn-select-back-title').addEventListener('click', () => {
     playSound('click');
@@ -5644,7 +5894,11 @@ window.addEventListener('DOMContentLoaded', () => {
   rEx.addEventListener('click', () => { rosterMode = 'existing'; updateRosterUI(); playSound('click'); });
   rGa.addEventListener('click', () => { rosterMode = 'gacha'; updateRosterUI(); playSound('click'); });
 
-  document.getElementById('btn-load-save').addEventListener('click', loadGame);
+  document.getElementById('btn-load-save').addEventListener('click', () => {
+    const occ = occupiedSlots();
+    if (occ.length === 1) loadGame(occ[0]);
+    else if (occ.length > 1) openSaveModal('load');
+  });
 
   document.querySelectorAll('.club-sort-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -5780,6 +6034,7 @@ window.addEventListener('DOMContentLoaded', () => {
     isMuted = !isMuted;
     e.currentTarget.textContent = isMuted ? '🔇' : '🔊';
     if (bgm.gain && audioCtx) bgm.gain.gain.linearRampToValueAtTime(isMuted ? 0 : 0.55, audioCtx.currentTime + 0.25);
+    if (crowd.master && audioCtx) crowd.master.gain.linearRampToValueAtTime(isMuted ? 0 : 1, audioCtx.currentTime + 0.25);
   });
   window.addEventListener('pointerdown', () => { initAudio(); startBGM('menu'); }, { once: true });
   document.addEventListener('visibilitychange', () => {
@@ -5791,6 +6046,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-back-title').addEventListener('click', () => {
     openModal('クラブ選択画面へ戻る', '現在の進行状況を保存して、クラブ選択画面へ戻りますか？', () => {
       stopLiveLoops();
+      stopCrowd();
       saveGame(false);
       document.getElementById('screen-game').classList.add('hidden');
       document.getElementById('screen-select').classList.remove('hidden');
@@ -6387,6 +6643,11 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!document.getElementById('tab-match').classList.contains('hidden')) drawPitch();
   });
 });
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
 </script>
 </body>
 </html>

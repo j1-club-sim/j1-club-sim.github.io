@@ -977,6 +977,7 @@
         <button data-tab="match" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-700/70 bg-slate-900 text-slate-300 transition">2D試合ライブ</button>
         <button data-tab="squad" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-700/70 bg-slate-900 text-slate-300 transition">編成・戦術</button>
         <button data-tab="training" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-700/70 bg-slate-900 text-slate-300 transition">育成・練習</button>
+        <button data-tab="youth" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-700/70 bg-slate-900 text-slate-300 transition">ユース</button>
         <button data-tab="club" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-700/70 bg-slate-900 text-slate-300 transition">クラブ経営</button>
         <button data-tab="transfer" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-700/70 bg-slate-900 text-slate-300 transition">移籍・スカウト</button>
         <button data-tab="table" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-700/70 bg-slate-900 text-slate-300 transition">順位・データ分析</button>
@@ -1329,6 +1330,19 @@
             </div>
           </div>
           <div id="training-player-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[480px] overflow-y-auto scrollbar-thin pr-1"></div>
+        </div>
+      </section>
+
+      <!-- TAB: YOUTH TEAM -->
+      <section id="tab-youth" class="hidden space-y-5">
+        <div class="glass-card rounded-2xl p-5">
+          <h2 class="text-base font-extrabold text-white mb-1">🌱 ユースチーム</h2>
+          <p class="text-xs text-slate-400 mb-4">ユース所属の選手は「二種登録」をするとトップチームの試合に出場できるようになります。19歳になると自動でトップチームへ昇格します。5シーズン目からは、レジェンド級の逸材が毎年数人ずつ入団します。</p>
+          <div id="youth-status" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center"></div>
+        </div>
+        <div class="glass-card rounded-2xl p-5">
+          <h2 class="text-base font-extrabold text-white mb-3">所属メンバー</h2>
+          <div id="youth-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
         </div>
       </section>
 
@@ -3312,6 +3326,52 @@ const RETURNEE_POOL = [
 ];
 const RETURNEE_OVR = Object.fromEntries(RETURNEE_POOL.map(d => [d.name, d.ovr]));
 
+// =========================================================================
+// YOUTH TEAM (ユース) — prospects develop here; Type-2 registration makes
+// them eligible for the top team, graduation at 19 is automatic, and from
+// season 5 a few legendary prospects join every year.
+// =========================================================================
+const LEGEND_YOUTH_POOL = [
+  { name: '小笠原満男', pos: 'MF' }, { name: '本田圭佑', pos: 'MF' }, { name: '中村俊輔', pos: 'MF' },
+  { name: '中田英寿', pos: 'MF' }, { name: '小野伸二', pos: 'MF' }, { name: '稲本潤一', pos: 'MF' },
+  { name: '遠藤保仁', pos: 'MF' }, { name: '中村憲剛', pos: 'MF' }, { name: '香川真司', pos: 'MF' },
+  { name: '長谷部誠', pos: 'MF' }, { name: '三浦知良', pos: 'FW' }, { name: '高原直泰', pos: 'FW' },
+  { name: '岡崎慎司', pos: 'FW' }, { name: '大久保嘉人', pos: 'FW' }, { name: '内田篤人', pos: 'DF' },
+  { name: '長友佑都', pos: 'DF' }, { name: '中澤佑二', pos: 'DF' }, { name: '吉田麻也', pos: 'DF' },
+  { name: '阿部勇樹', pos: 'DF' }, { name: '田中マルクス闘莉王', pos: 'DF' },
+  { name: '川口能活', pos: 'GK' }, { name: '楢崎正剛', pos: 'GK' }
+];
+
+function seasonCountFromLabel(label) {
+  const y = parseInt(String(label || '2026/27').slice(0, 4), 10);
+  return isNaN(y) ? 1 : Math.max(1, y - 2026 + 1);
+}
+
+function makeYouthPlayer(name, pos, age, ovr, opts = {}) {
+  const roles = inferPlayerRoles({ pos, name, no: 0 });
+  return {
+    uid: `youth_${Date.now()}_${Math.floor(Math.random() * 1e6)}`,
+    name, pos, age, no: 0,
+    atk: pos === 'FW' ? ovr + 3 : pos === 'GK' ? Math.max(36, ovr - 32) : ovr - 4,
+    def: (pos === 'DF' || pos === 'GK') ? ovr + 3 : ovr - 6,
+    pas: pos === 'MF' ? ovr + 3 : ovr - 2,
+    phy: ovr, ovr,
+    fatigue: 0, morale: 85, goals: 0, assists: 0, officialGoals: 0, officialAssists: 0,
+    price: calcMarketPrice(ovr, age), wage: 0.006,
+    starter: false, isType2: false, isLegendYouth: !!opts.legend,
+    roles, role: roles[0]
+  };
+}
+
+function seedYouthTeam() {
+  const lastNames = ['高橋', '佐藤', '鈴木', '田中', '小林', '渡辺', '伊藤', '中村', '山本', '加藤', '吉田', '山田'];
+  const firstNames = ['翔太', '蓮', '悠斗', '陽翔', '蒼', '陸', '颯太', '大和', '樹', '湊'];
+  const positions = ['GK', 'DF', 'DF', 'MF', 'MF', 'FW'];
+  return positions.map((pos, i) => makeYouthPlayer(
+    `${lastNames[Math.floor(Math.random() * lastNames.length)]}${firstNames[Math.floor(Math.random() * firstNames.length)]}`,
+    pos, 15 + Math.floor(Math.random() * 3), 56 + Math.floor(Math.random() * 11)));
+}
+
 function makeReturneePlayer(def, uc) {
   const ovr = def.ovr;
   let atk = ovr, defs = ovr, pas = ovr, phy = ovr;
@@ -4668,6 +4728,9 @@ function startNewGameNow(clubId, customSquad, customFunds = null) {
     schedule,
     pointsHistory: [{ round: initialRound - 1, pts: userClub.stats.pts }],
     activeEffects: [],
+    youthTeam: seedYouthTeam(),
+    seasonCount: 1,
+    usedLegendYouth: [],
     lastUnrestRound: 0,
     news: [
       `📰 【就任】${managerName}氏が${userClub.name}の全権監督に就任！${customSquad ? `指定4名＋21連ガチャ＋開幕前補強の計${userClub.players.length}名の新生スカッドで始動します。` : `2026/27公式登録スカッド（全${userClub.players.length}名）で始動します。`}`
@@ -4887,6 +4950,9 @@ function loadGame(slotNum) {
     }));
     if (!Array.isArray(state.loanedOut)) state.loanedOut = [];
     state.loanedOut.forEach(lo => { if (lo.player) lo.player.price = calcMarketPrice(lo.player.ovr, lo.player.age); });
+    if (!Array.isArray(state.youthTeam)) state.youthTeam = seedYouthTeam();
+    if (!Array.isArray(state.usedLegendYouth)) state.usedLegendYouth = [];
+    state.seasonCount = seasonCountFromLabel(state.season);
     if (!Array.isArray(state.activeEffects)) state.activeEffects = [];
     const myClub = state.clubs[state.userClubId];
     if (myClub) {
@@ -5876,6 +5942,7 @@ function renderAll() {
   renderHomeTab(uc, rank);
   renderSquadTab(uc);
   renderTrainingTab(uc);
+  renderYouthTab(uc);
   renderClubTab(uc);
   renderTransferTab(uc);
   renderTableTab();
@@ -6371,6 +6438,73 @@ function renderClubTab(uc) {
   }));
 }
 
+function renderYouthTab(uc) {
+  const statusEl = document.getElementById('youth-status');
+  const listEl = document.getElementById('youth-list');
+  if (!statusEl || !listEl) return;
+  const youth = Array.isArray(state.youthTeam) ? state.youthTeam : [];
+  const registered = uc.players.filter(p => p.fromYouth);
+  const everyone = [...youth, ...registered];
+  const avgAge = everyone.length ? (everyone.reduce((s, p) => s + p.age, 0) / everyone.length).toFixed(1) : '-';
+  const avgOvr = everyone.length ? Math.round(everyone.reduce((s, p) => s + p.ovr, 0) / everyone.length) : '-';
+  const legends = everyone.filter(p => p.isLegendYouth).length;
+  const stat = (label, val) => `<div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800"><div class="text-[10px] text-slate-400 font-bold">${label}</div><div class="text-lg font-black text-white">${val}</div></div>`;
+  statusEl.innerHTML = stat('所属選手', `${everyone.length}名`) + stat('二種登録中', `${registered.length}名`) + stat('平均年齢', `${avgAge}歳`) + stat('平均OVR / レジェンド', `${avgOvr} / ${legends}名`);
+  const row = (p, isRegistered) => `
+    <div class="p-3 rounded-xl bg-slate-950/70 border ${p.isLegendYouth ? 'border-amber-400/60' : 'border-slate-800'} text-xs">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <span class="px-1 rounded pos-${p.pos} mr-1">${p.pos}</span>
+          <span class="font-bold text-white">${p.isLegendYouth ? '🌟 ' : ''}${p.name}</span>
+          <span class="text-slate-400 ml-1">${p.age}歳</span>
+        </div>
+        <span class="font-black text-sky-300 shrink-0">OVR ${p.ovr}</span>
+      </div>
+      <div class="flex items-center justify-between gap-2 mt-2">
+        <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${isRegistered ? 'bg-emerald-500/25 text-emerald-200' : 'bg-slate-700/50 text-slate-300'}">${isRegistered ? '二種登録中（トップ出場可）' : 'ユース所属'}</span>
+        ${isRegistered
+          ? `<button data-youth-unregister="${p.uid}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition">登録を解除</button>`
+          : `<button data-youth-register="${p.uid}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">二種登録する</button>`}
+      </div>
+    </div>`;
+  listEl.innerHTML = (youth.map(p => row(p, false)).join('') + registered.map(p => row(p, true)).join(''))
+    || '<div class="text-xs text-slate-500">ユース所属の選手はいません。</div>';
+  listEl.querySelectorAll('[data-youth-register]').forEach(b => b.addEventListener('click', () => registerYouthType2(b.dataset.youthRegister)));
+  listEl.querySelectorAll('[data-youth-unregister]').forEach(b => b.addEventListener('click', () => unregisterYouthType2(b.dataset.youthUnregister)));
+}
+
+function registerYouthType2(uid) {
+  if (!Array.isArray(state.youthTeam)) state.youthTeam = [];
+  const idx = state.youthTeam.findIndex(p => p.uid === uid);
+  if (idx < 0) return;
+  const uc = state.clubs[state.userClubId];
+  const [p] = state.youthTeam.splice(idx, 1);
+  p.isType2 = true;
+  p.fromYouth = true;
+  p.starter = false;
+  uc.players.push(p);
+  state.news.unshift(`📋 ${p.name}（${p.age}歳・${p.pos}）を二種登録。トップチームの試合に出場可能に`);
+  saveGame(false); renderAll();
+  showToast(`${p.name}を二種登録しました`, 'emerald');
+}
+
+function unregisterYouthType2(uid) {
+  const uc = state.clubs[state.userClubId];
+  const idx = uc.players.findIndex(p => p.uid === uid && p.fromYouth);
+  if (idx < 0) return;
+  if (!Array.isArray(state.youthTeam)) state.youthTeam = [];
+  const [p] = uc.players.splice(idx, 1);
+  p.isType2 = false;
+  p.fromYouth = false;
+  p.starter = false;
+  p.promisedStart = false;
+  state.youthTeam.push(p);
+  autoPickStarters(uc.players, uc.formation, uc);
+  state.news.unshift(`📋 ${p.name}の二種登録を解除し、ユースへ戻しました`);
+  saveGame(false); renderAll();
+  showToast(`${p.name}の二種登録を解除しました`, 'emerald');
+}
+
 function renderTransferTab(uc) {
   const q = (document.getElementById('tf-search').value || '').trim().toLowerCase();
   const pos = document.getElementById('tf-pos').value;
@@ -6476,6 +6610,18 @@ function renderTransferTab(uc) {
   const sellEl = document.getElementById('sell-list');
   sellEl.innerHTML = uc.players.filter(p => !p.starter).map(p => {
     const sellVal = Number((p.price * 0.7).toFixed(2));
+    if (p.fromYouth) {
+      return `
+      <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs opacity-70">
+        <div>
+          <span class="px-1 rounded pos-${p.pos} mr-1">${p.pos}</span>
+          <span class="font-bold text-white">${p.name}</span>
+          <span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 text-[9px] font-black ml-1">二種登録</span>
+          <span class="text-slate-400 ml-1">OVR ${p.ovr}</span>
+        </div>
+        <span class="text-[10px] font-bold text-slate-400">ユース所属のため放出不可</span>
+      </div>`;
+    }
     if (p.isLoan) {
       return `
       <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs opacity-70">
@@ -7506,6 +7652,46 @@ window.addEventListener('DOMContentLoaded', () => {
     });
     if (returnedLoans.length) autoPickStarters(state.clubs[state.userClubId].players, state.clubs[state.userClubId].formation, state.clubs[state.userClubId]);
     state.season = nextSeason;
+    // Youth team: develop everyone a year, graduate 19-year-olds to the top
+    // team, and from season 5 welcome a few legendary prospects each year.
+    state.seasonCount = seasonCountFromLabel(nextSeason);
+    if (!Array.isArray(state.youthTeam)) state.youthTeam = [];
+    if (!Array.isArray(state.usedLegendYouth)) state.usedLegendYouth = [];
+    {
+      const ucY = state.clubs[state.userClubId];
+      const graduated = [];
+      state.youthTeam = state.youthTeam.filter(yp => {
+        yp.age++;
+        const grow = yp.isLegendYouth ? 3 : 2;
+        yp.ovr = Math.min(92, yp.ovr + grow);
+        ['atk', 'def', 'pas', 'phy'].forEach(k => { yp[k] = Math.min(95, (yp[k] || yp.ovr) + grow); });
+        yp.price = calcMarketPrice(yp.ovr, yp.age);
+        if (yp.age >= 19) { graduated.push(yp); return false; }
+        return true;
+      });
+      graduated.forEach(yp => {
+        ucY.players.push(yp);
+        state.news.unshift(`🎓 ユース卒業：${yp.name}（${yp.pos} / OVR ${yp.ovr}）がトップチームへ昇格`);
+      });
+      ucY.players.forEach(p => {
+        if (p.fromYouth && p.age >= 19) {
+          p.fromYouth = false; p.isType2 = false;
+          state.news.unshift(`🎓 ${p.name}が二種登録を卒業し、正式にトップチーム登録へ`);
+        }
+      });
+      if (state.seasonCount >= 5) {
+        const avail = LEGEND_YOUTH_POOL.filter(l => !state.usedLegendYouth.includes(l.name));
+        const joinerDefs = avail.slice().sort(() => Math.random() - 0.5).slice(0, 2 + Math.floor(Math.random() * 2));
+        const joiners = joinerDefs.map(l => {
+          const yp = makeYouthPlayer(l.name, l.pos, 16 + Math.floor(Math.random() * 2), 74 + Math.floor(Math.random() * 7), { legend: true });
+          yp.originClubId = ucY.id; yp.originClubShort = ucY.short;
+          state.youthTeam.push(yp);
+          state.usedLegendYouth.push(l.name);
+          return yp;
+        });
+        if (joiners.length) state.news.unshift(`🌟 ユースにレジェンド級の逸材が入団！${joiners.map(j => `${j.name}（${j.age}歳・${j.pos}・OVR ${j.ovr}）`).join('、')}が${ucY.short}ユースに加入`);
+      }
+    }
     state.round = 1;
     state.clubhouseInspectedRound = 0;
     state.offSeasonPullsDone = 0;
@@ -7689,25 +7875,16 @@ window.addEventListener('DOMContentLoaded', () => {
     const pos = positions[Math.floor(Math.random() * positions.length)];
     const lastNames = ['高橋', '佐藤', '鈴木', '田中', '小林', '渡辺', '伊藤', '中村', '山本', '加藤'];
     const firstNames = ['翔太', '蓮', '悠斗', '陽翔', '蒼', '陸', '颯太', '大和'];
-    const name = `${lastNames[Math.floor(Math.random()*lastNames.length)]}${firstNames[Math.floor(Math.random()*firstNames.length)]}(U-18)`;
-    const base = 66 + state.facilities.scout * 2 + Math.floor(Math.random() * 5);
-    const newP = {
-      uid: `youth_${Date.now()}`,
-      originClubId: uc.id, originClubShort: uc.short,
-      no: 40 + Math.floor(Math.random() * 50),
-      name, pos, age: 18,
-      atk: pos === 'FW' ? base + 3 : base - 4,
-      def: pos === 'DF' || pos === 'GK' ? base + 3 : base - 6,
-      pas: pos === 'MF' ? base + 3 : base - 2,
-      phy: base, ovr: base,
-      fatigue: 0, goals: 0, assists: 0,
-      officialGoals: 0, officialAssists: 0,
-      price: 1.2, wage: 0.006, starter: false
-    };
-    uc.players.push(newP);
-    state.news.unshift(`🌱 アカデミー昇格！${newP.name}（${pos} / OVR ${newP.ovr}）がトップチーム加入`);
+    const name = `${lastNames[Math.floor(Math.random()*lastNames.length)]}${firstNames[Math.floor(Math.random()*firstNames.length)]}`;
+    const base = 62 + state.facilities.scout * 2 + Math.floor(Math.random() * 5);
+    const newP = makeYouthPlayer(name, pos, 15 + Math.floor(Math.random() * 3), base);
+    newP.originClubId = uc.id; newP.originClubShort = uc.short;
+    if (!Array.isArray(state.youthTeam)) state.youthTeam = [];
+    state.youthTeam.push(newP);
+    state.news.unshift(`🌱 ユースに有望株が加入！${newP.name}（${newP.age}歳・${pos} / OVR ${newP.ovr}）`);
     playSound('goal');
-    showToast(`ユース有望株 ${newP.name}（OVR ${newP.ovr}）を発掘！`, 'emerald');
+    showToast(`ユース有望株 ${newP.name}（OVR ${newP.ovr}）を発掘！ユースタブで二種登録できます`, 'emerald');
+    saveGame(false);
     renderAll();
   });
 

@@ -3182,20 +3182,23 @@ function signPlayerFromClub(fromClub, player, fee, uc) {
 }
 
 // Japanese internationals currently playing overseas (for the return-to-Japan event).
+// OVRs are set on the game's star scale (J1's best sit at 85-87): Europe's top-league
+// starters and Japan regulars belong at or above that ceiling.
 const RETURNEE_POOL = [
-  { name: '三笘薫', pos: 'MF', age: 29, club: 'ブライトン（英）', ovr: 85 },
-  { name: '久保建英', pos: 'MF', age: 25, club: 'レアル・ソシエダ（西）', ovr: 84 },
-  { name: '遠藤航', pos: 'MF', age: 33, club: 'リバプール（英）', ovr: 83 },
-  { name: '堂安律', pos: 'MF', age: 28, club: 'フランクフルト（独）', ovr: 83 },
-  { name: '上田綺世', pos: 'FW', age: 28, club: 'フェイエノールト（蘭）', ovr: 82 },
-  { name: '鎌田大地', pos: 'MF', age: 30, club: 'クリスタル・パレス（英）', ovr: 82 },
-  { name: '板倉滉', pos: 'DF', age: 29, club: 'アヤックス（蘭）', ovr: 82 },
-  { name: '伊藤洋輝', pos: 'DF', age: 27, club: 'バイエルン（独）', ovr: 82 },
-  { name: '南野拓実', pos: 'MF', age: 31, club: 'モナコ（仏）', ovr: 81 },
-  { name: '前田大然', pos: 'FW', age: 29, club: 'セルティック（蘇）', ovr: 81 },
-  { name: '鈴木彩艶', pos: 'GK', age: 24, club: 'パルマ（伊）', ovr: 81 },
-  { name: '菅原由勢', pos: 'DF', age: 26, club: 'ブレーメン（独）', ovr: 80 }
+  { name: '三笘薫', pos: 'MF', age: 29, club: 'ブライトン（英）', ovr: 89 },
+  { name: '上田綺世', pos: 'FW', age: 28, club: 'フェイエノールト（蘭）', ovr: 89 },
+  { name: '久保建英', pos: 'MF', age: 25, club: 'レアル・ソシエダ（西）', ovr: 88 },
+  { name: '堂安律', pos: 'MF', age: 28, club: 'フランクフルト（独）', ovr: 87 },
+  { name: '伊藤洋輝', pos: 'DF', age: 27, club: 'バイエルン（独）', ovr: 87 },
+  { name: '遠藤航', pos: 'MF', age: 33, club: 'リバプール（英）', ovr: 86 },
+  { name: '板倉滉', pos: 'DF', age: 29, club: 'アヤックス（蘭）', ovr: 86 },
+  { name: '鎌田大地', pos: 'MF', age: 30, club: 'クリスタル・パレス（英）', ovr: 86 },
+  { name: '鈴木彩艶', pos: 'GK', age: 24, club: 'パルマ（伊）', ovr: 86 },
+  { name: '南野拓実', pos: 'MF', age: 31, club: 'モナコ（仏）', ovr: 85 },
+  { name: '前田大然', pos: 'FW', age: 29, club: 'セルティック（蘇）', ovr: 85 },
+  { name: '菅原由勢', pos: 'DF', age: 26, club: 'ブレーメン（独）', ovr: 84 }
 ];
+const RETURNEE_OVR = Object.fromEntries(RETURNEE_POOL.map(d => [d.name, d.ovr]));
 
 function makeReturneePlayer(def, uc) {
   const ovr = def.ovr;
@@ -4361,9 +4364,10 @@ function loadGame(slotNum) {
     Object.values(state.clubs).forEach(c => c.players.forEach(p => {
       if (typeof p.morale !== 'number') p.morale = 80;
       if (typeof p.benchStreak !== 'number') p.benchStreak = 0;
-      if (OFFICIAL_STAR_OVR[p.name] && p.ovr < OFFICIAL_STAR_OVR[p.name]) {
-        const diff = OFFICIAL_STAR_OVR[p.name] - p.ovr;
-        p.ovr = OFFICIAL_STAR_OVR[p.name];
+      const starTarget = OFFICIAL_STAR_OVR[p.name] || RETURNEE_OVR[p.name];
+      if (starTarget && p.ovr < starTarget) {
+        const diff = starTarget - p.ovr;
+        p.ovr = starTarget;
         p.atk = Math.min(97, (p.atk || p.ovr) + diff);
         p.def = Math.min(97, (p.def || p.ovr) + diff);
         p.pas = Math.min(97, (p.pas || p.ovr) + diff);

@@ -1996,7 +1996,7 @@ function buildPlayerRatings(club, p, idx) {
   }
   const ovr = targetOvr;
   const price = calcMarketPrice(ovr, p.age);
-  const wage = Number(Math.max(0.012, (ovr - 60) * 0.0028).toFixed(3));
+  const wage = Number(Math.max(0.006, (ovr - 60) * 0.0013).toFixed(3));
   return {
     uid: `${club.id}_${p.no}_${idx}`,
     originClubId: club.id,
@@ -3324,7 +3324,7 @@ function makeReturneePlayer(def, uc) {
   let no = 2;
   while (usedNos.has(no) && no < 99) no++;
   const price = calcMarketPrice(def.ovr, def.age);
-  const wage = Number(Math.max(0.012, (ovr - 60) * 0.0028).toFixed(3));
+  const wage = Number(Math.max(0.006, (ovr - 60) * 0.0013).toFixed(3));
   const base = { no, name: def.name, pos: def.pos, age: def.age };
   return {
     uid: `ret_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -4875,6 +4875,9 @@ function loadGame(slotNum) {
       p.roles = inferPlayerRoles(p);
       p.role = p.roles[0];
       p.price = calcMarketPrice(p.ovr, p.age);
+      // Recompute wages on the current scale so older saves are not bled dry
+      // by the old, much higher per-round wage bill.
+      p.wage = Number(Math.max(0.006, (p.ovr - 60) * 0.0013).toFixed(3));
     }));
     if (!Array.isArray(state.loanedOut)) state.loanedOut = [];
     state.loanedOut.forEach(lo => { if (lo.player) lo.player.price = calcMarketPrice(lo.player.ovr, lo.player.age); });
@@ -5038,7 +5041,7 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
   const sponsor = SPONSORS.find(s => s.id === state.sponsorId);
   const extraTicketMult = (state.activeEffects || []).reduce((s, e) => s + (e.ticketMult || 0), 0);
   const extraIncomeBonus = (state.activeEffects || []).reduce((s, e) => s + (e.incomeBonus || 0), 0);
-  const ticketInc = isHome ? Number((0.45 * (1 + (state.facilities.stadium - 1) * 0.18 + extraTicketMult) * (0.7 + state.fanSupport / 150)).toFixed(2)) : 0;
+  const ticketInc = isHome ? Number((0.65 * (1 + (state.facilities.stadium - 1) * 0.18 + extraTicketMult) * (0.7 + state.fanSupport / 150)).toFixed(2)) : 0;
   const sponInc = Number((sponsor.perMatch + (won ? sponsor.winBonus : 0) + userGoals * sponsor.goalBonus + extraIncomeBonus).toFixed(2));
   const wageCost = Number(uc.players.reduce((s, p) => s + p.wage, 0).toFixed(2));
   const net = Number((ticketInc + sponInc - wageCost).toFixed(2));
@@ -7691,7 +7694,7 @@ window.addEventListener('DOMContentLoaded', () => {
       phy: base, ovr: base,
       fatigue: 0, goals: 0, assists: 0,
       officialGoals: 0, officialAssists: 0,
-      price: 1.2, wage: 0.015, starter: false
+      price: 1.2, wage: 0.006, starter: false
     };
     uc.players.push(newP);
     state.news.unshift(`🌱 アカデミー昇格！${newP.name}（${pos} / OVR ${newP.ovr}）がトップチーム加入`);

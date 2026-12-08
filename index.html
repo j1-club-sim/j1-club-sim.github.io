@@ -2923,6 +2923,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all') {
   const youngsters = uc.players.filter(p => p.age <= 24);
   const veterans = uc.players.filter(p => p.age >= 31);
   const stars = [...uc.players].sort((a, b) => b.ovr - a.ovr).slice(0, 6);
+  const ownedStars = [...uc.players].filter(p => !p.isLoan).sort((a, b) => b.ovr - a.ovr).slice(0, 6);
   const tiredList = uc.players.filter(p => p.fatigue >= 20);
   const scorers = uc.players.filter(p => p.goals >= 1);
   const benched = uc.players.filter(p => !p.starter);
@@ -2930,7 +2931,8 @@ function triggerRandomPersonalEvent(forced = false, category = 'all') {
   const allCandidates = ['sponsor_deal', 'combo', 'media_doc', 'legend_visit'];
   if (youngsters.length) allCandidates.push('awaken', 'abroad_loan');
   if (veterans.length && youngsters.length) allCandidates.push('mentor');
-  if (stars.length) allCandidates.push('europe', 'national', 'fan');
+  if (stars.length) allCandidates.push('national', 'fan');
+  if (ownedStars.length) allCandidates.push('europe');
   if (tiredList.length || starters.length) allCandidates.push('slump');
   if (scorers.length || stars.length) allCandidates.push('salary');
 
@@ -3041,7 +3043,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all') {
   }
 
   if (type === 'europe') {
-    const p = stars[Math.floor(Math.random() * stars.length)];
+    const p = ownedStars[Math.floor(Math.random() * ownedStars.length)];
     const euroClubs = ['SCフライブルク（独）', 'シント＝トロイデン（白）', 'AZアルクマール（蘭）', 'セルティック（蘇）', 'RCDマジョルカ（西）'];
     const dest = euroClubs[Math.floor(Math.random() * euroClubs.length)];
     const offerFee = Number((p.price * 1.45 + 1.5).toFixed(2));
@@ -5096,6 +5098,18 @@ function renderTransferTab(uc) {
   const sellEl = document.getElementById('sell-list');
   sellEl.innerHTML = uc.players.filter(p => !p.starter).map(p => {
     const sellVal = Number((p.price * 0.7).toFixed(2));
+    if (p.isLoan) {
+      return `
+      <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs opacity-70">
+        <div>
+          <span class="px-1 rounded pos-${p.pos} mr-1">${p.pos}</span>
+          <span class="font-bold text-white">${p.name}</span>
+          <span class="px-1.5 py-0.5 rounded bg-purple-500/30 text-purple-200 text-[9px] font-black ml-1">期限付き</span>
+          <span class="text-slate-400 ml-1">OVR ${p.ovr}</span>
+        </div>
+        <span class="text-[10px] font-bold text-slate-400">レンタル中のため放出不可</span>
+      </div>`;
+    }
     return `
       <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-xs">
         <div>
@@ -5113,6 +5127,7 @@ function renderTransferTab(uc) {
     if (uc.players.length <= 13) return showToast('登録選手は13名以上必要です', 'rose');
     const idx = uc.players.findIndex(x => x.uid === b.dataset.sellUid);
     if (idx < 0) return;
+    if (uc.players[idx].isLoan) return showToast('期限付き移籍中の選手は放出できません', 'rose');
     const [removed] = uc.players.splice(idx, 1);
     const val = Number(b.dataset.sellVal);
     state.funds = Number((state.funds + val).toFixed(2));

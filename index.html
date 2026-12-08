@@ -1340,7 +1340,7 @@
             <div class="space-y-2 text-sm">
               <div class="flex justify-between py-2 border-b border-slate-800"><span class="text-slate-400">保有資金</span><span id="fin-funds" class="font-black text-emerald-400">--</span></div>
               <div class="flex justify-between py-2 border-b border-slate-800"><span class="text-slate-400">ホーム1試合見込収入</span><span id="fin-ticket" class="font-bold text-white">--</span></div>
-              <div class="flex justify-between py-2 border-b border-slate-800"><span class="text-slate-400">1節あたり選手人件費</span><span id="fin-wage" class="font-bold text-rose-400">--</span></div>
+              <div class="flex justify-between py-2 border-b border-slate-800"><span class="text-slate-400">所属選手の年俸総額（参考）</span><span id="fin-wage" class="font-bold text-slate-300">--</span></div>
               <div class="flex justify-between py-2"><span class="text-slate-400">契約中スポンサー</span><span id="fin-sponsor" class="font-bold text-amber-300">--</span></div>
             </div>
           </div>
@@ -1392,7 +1392,7 @@
         </div>
 
         <div class="glass-card rounded-2xl p-5">
-          <h2 class="text-base font-extrabold text-white mb-2">自クラブ選手放出（移籍金獲得・人件費圧縮）</h2>
+          <h2 class="text-base font-extrabold text-white mb-2">自クラブ選手放出（移籍金獲得）</h2>
           <p class="text-xs text-slate-400 mb-3">登録選手が13名以上いる場合、控え選手を他クラブへ売却できます。</p>
           <div id="sell-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto scrollbar-thin pr-1"></div>
         </div>
@@ -5043,9 +5043,11 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
   const extraIncomeBonus = (state.activeEffects || []).reduce((s, e) => s + (e.incomeBonus || 0), 0);
   const ticketInc = isHome ? Number((0.65 * (1 + (state.facilities.stadium - 1) * 0.18 + extraTicketMult) * (0.7 + state.fanSupport / 150)).toFixed(2)) : 0;
   const sponInc = Number((sponsor.perMatch + (won ? sponsor.winBonus : 0) + userGoals * sponsor.goalBonus + extraIncomeBonus).toFixed(2));
-  const wageCost = Number(uc.players.reduce((s, p) => s + p.wage, 0).toFixed(2));
-  const net = Number((ticketInc + sponInc - wageCost).toFixed(2));
-  state.funds = Number(Math.max(0, state.funds + net).toFixed(2));
+  // Funds only decrease through the manager's own decisions (transfers,
+  // facility investment, chosen actions). Match income is added each round;
+  // there is no automatic wage deduction.
+  const net = Number((ticketInc + sponInc).toFixed(2));
+  state.funds = Number((state.funds + net).toFixed(2));
 
   state.fanSupport = Math.max(30, Math.min(100, state.fanSupport + (won ? 3 : draw ? 0 : -3)));
 
@@ -6300,11 +6302,11 @@ function renderTrainingTab(uc) {
 
 function renderClubTab(uc) {
   const sponsor = SPONSORS.find(s => s.id === state.sponsorId);
-  const ticketEst = (0.45 * (1 + (state.facilities.stadium - 1) * 0.18) * (0.7 + state.fanSupport / 150)).toFixed(2);
-  const wage = uc.players.reduce((s, p) => s + p.wage, 0).toFixed(2);
+  const ticketEst = (0.65 * (1 + (state.facilities.stadium - 1) * 0.18) * (0.7 + state.fanSupport / 150)).toFixed(2);
+  const wageAnnual = uc.players.reduce((s, p) => s + p.wage * 38, 0).toFixed(1);
   document.getElementById('fin-funds').textContent = `¥${state.funds.toFixed(2)}億`;
   document.getElementById('fin-ticket').textContent = `+¥${ticketEst}億`;
-  document.getElementById('fin-wage').textContent = `-¥${wage}億`;
+  document.getElementById('fin-wage').textContent = `¥${wageAnnual}億/年`;
   document.getElementById('fin-sponsor').textContent = sponsor.name;
 
   const spEl = document.getElementById('sponsor-grid');

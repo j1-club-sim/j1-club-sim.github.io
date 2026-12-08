@@ -860,7 +860,7 @@
 
         <div id="off-gacha-results-wrap" class="hidden space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span class="text-amber-300 font-bold">カードをタップして開封後、加入させる選手を選んでください（チェックを外した選手は ¥0.15億 で移籍金還元）</span>
+            <span class="text-amber-300 font-bold">カードをタップして開封。加入させたい選手のカードをタップすると「✓ 加入／還元」が切り替わります（還元した選手は ¥0.15億 で移籍金還元）</span>
             <div class="flex items-center gap-2">
               <span class="text-yellow-300 font-bold">★5 SSR (OVR82+)</span>
               <span class="text-amber-300 font-bold">★4 SR (OVR77-81)</span>
@@ -6651,16 +6651,16 @@ window.addEventListener('DOMContentLoaded', () => {
             <span class="text-[10px] text-slate-400">タップで開封</span>
           </button>`;
       }
-      const borderCls = rar.code === 'SSR'
+      const borderCls = rar.tier === 'SSR'
         ? 'border-yellow-400 bg-gradient-to-b from-amber-950/60 to-slate-950 shadow-lg shadow-amber-900/30'
-        : rar.code === 'SR'
+        : rar.tier === 'SR'
           ? 'border-amber-500/50 bg-slate-900/95'
           : 'border-sky-500/40 bg-slate-900/90';
       return `
-        <div data-off-sel="${idx}" class="off-card-select cursor-pointer p-3 rounded-2xl border-2 ${borderCls} ${sel ? 'ring-2 ring-emerald-400' : 'opacity-65'} transition flex flex-col justify-between h-36">
+        <button type="button" data-off-sel="${idx}" class="off-card-select text-left w-full p-3 rounded-2xl border-2 ${borderCls} ${sel ? 'ring-2 ring-emerald-400' : 'opacity-60'} transition flex flex-col justify-between h-36">
           <div class="flex items-center justify-between gap-1">
-            <span class="text-[10px] font-black px-1.5 py-0.5 rounded ${rar.code === 'SSR' ? 'bg-yellow-400 text-slate-950' : rar.code === 'SR' ? 'bg-amber-500/20 text-amber-300' : 'bg-sky-500/20 text-sky-300'}">${rar.label}</span>
-            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${sel ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">${sel ? '加入' : '還元'}</span>
+            <span class="text-[10px] font-black px-1.5 py-0.5 rounded border ${rar.badge}">${rar.tier} ${rar.stars}</span>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${sel ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">${sel ? '✓ 加入' : '還元'}</span>
           </div>
           <div class="my-1">
             <div class="text-[10px] text-slate-400 truncate">${p.clubShort || ''}・${roleLabel}</div>
@@ -6668,9 +6668,9 @@ window.addEventListener('DOMContentLoaded', () => {
           </div>
           <div class="flex items-center justify-between text-[11px]">
             <span class="text-slate-400">${p.age}歳</span>
-            <span class="font-black ${rar.code === 'SSR' ? 'text-yellow-300' : 'text-sky-300'}">OVR ${p.ovr}</span>
+            <span class="font-black ${rar.tier === 'SSR' ? 'text-yellow-300' : 'text-sky-300'}">OVR ${p.ovr}</span>
           </div>
-        </div>`;
+        </button>`;
     }).join('');
 
     grid.querySelectorAll('.off-card-flip').forEach(btn => {

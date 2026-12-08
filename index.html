@@ -2052,7 +2052,7 @@ function autoPickStarters(players, formationKey, clubObj = null, opts = {}) {
       let bestScore = -9999;
       players.forEach(p => {
         if (chosen.has(p.uid)) return;
-        if ((p.injured || 0) > 0) return;
+        if ((p.injured || 0) > 0 || (p.leave || 0) > 0) return;
         if (!allowFatigued && fatigueCap !== null && (p.fatigue || 0) >= fatigueCap) return;
         const fit = getRoleFit(p, slotRole);
         const posBonus = p.pos === slotPos ? 25 : (slotPos === 'GK' || p.pos === 'GK' ? -200 : -15);
@@ -2081,15 +2081,15 @@ function autoPickStarters(players, formationKey, clubObj = null, opts = {}) {
 // position group.
 function ensureNoInjuredStarters(uc) {
   if (!uc || !Array.isArray(uc.players)) return;
-  uc.players.filter(p => (p.injured || 0) > 0 && p.starter).forEach(p => {
+  uc.players.filter(p => ((p.injured || 0) > 0 || (p.leave || 0) > 0) && p.starter).forEach(p => {
     let sub = null;
     let subScore = -Infinity;
-    uc.players.filter(x => !x.starter && (x.injured || 0) <= 0 && x.pos === p.pos).forEach(x => {
+    uc.players.filter(x => !x.starter && (x.injured || 0) <= 0 && (x.leave || 0) <= 0 && x.pos === p.pos).forEach(x => {
       const s = x.ovr * 2.5 - (x.fatigue || 0) * (x.pos === 'GK' ? 0.04 : 0.10);
       if (s > subScore) { subScore = s; sub = x; }
     });
     if (!sub && p.pos !== 'GK') {
-      uc.players.filter(x => !x.starter && (x.injured || 0) <= 0 && x.pos !== 'GK').forEach(x => {
+      uc.players.filter(x => !x.starter && (x.injured || 0) <= 0 && (x.leave || 0) <= 0 && x.pos !== 'GK').forEach(x => {
         const s = x.ovr * 2.5 - (x.fatigue || 0) * 0.10;
         if (s > subScore) { subScore = s; sub = x; }
       });
@@ -2111,7 +2111,7 @@ function ensureNoInjuredStarters(uc) {
 // is cleared in the round resolution, so later selections are purely merit-based.
 function applyPromisedStarts(uc) {
   if (!uc || !Array.isArray(uc.players)) return;
-  uc.players.filter(p => p.promisedStart && !p.starter && (p.injured || 0) <= 0).forEach(p => {
+  uc.players.filter(p => p.promisedStart && !p.starter && (p.injured || 0) <= 0 && (p.leave || 0) <= 0).forEach(p => {
     let drop = null;
     let dropScore = Infinity;
     uc.players.filter(x => x.starter && x.pos === p.pos && x.uid !== p.uid).forEach(x => {
@@ -3290,7 +3290,26 @@ function loanPlayerFromClub(fromClub, player, loanFee, uc) {
   return true;
 }
 
-function triggerRandomPersonalEvent(forced = false, category = 'all') {
+// Media features and legend visits are special occasions: they are not part
+// of the regular event pool and only show up before a big match (a clash
+// between top-4 sides, or the season climax from round 35) or to celebrate
+// a league title.
+function pickSpecialEventType() {
+  if (!state || state.round > 38) return null;
+  if (state.round >= 35) return Math.random() < 0.5 ? 'media_doc' : 'legend_visit';
+  const fix = getNextUserFixture();
+  if (!fix) return null;
+  const standings = getSortedStandings();
+  const myRank = standings.findIndex(c => c.id === state.userClubId) + 1;
+  const oppId = fix.home === state.userClubId ? fix.away : fix.home;
+  const oppRank = standings.findIndex(c => c.id === oppId) + 1;
+  if (myRank > 0 && oppRank > 0 && myRank <= 4 && oppRank <= 4) {
+    return Math.random() < 0.5 ? 'media_doc' : 'legend_visit';
+  }
+  return null;
+}
+
+function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType = null) {
   if (!state) return false;
   const uc = state.clubs[state.userClubId];
   if (!uc || uc.players.length === 0) return false;
@@ -3304,20 +3323,28 @@ function triggerRandomPersonalEvent(forced = false, category = 'all') {
   const scorers = uc.players.filter(p => p.goals >= 1);
   const benched = uc.players.filter(p => !p.starter);
 
-  const allCandidates = ['sponsor_deal', 'combo', 'media_doc', 'legend_visit', 'agent_offer', 'scout_request'];
+  const allCandidates = ['sponsor_deal', 'combo', 'agent_offer', 'scout_request'];
   if (youngsters.length) allCandidates.push('awaken', 'abroad_loan');
   if (veterans.length && youngsters.length) allCandidates.push('mentor');
   if (stars.length) allCandidates.push('national', 'fan');
   if (ownedStars.length) allCandidates.push('europe', 'domestic_offer');
   if (uc.players.some(p => !p.isLoan && !p.isType2 && p.ovr >= 72 && ((p.benchStreak || 0) >= 3 || (p.morale ?? 80) <= 55 || (p.age <= 25 && p.ovr >= 80 && !p.starter)))) allCandidates.push('transfer_request');
   if (state.funds >= 2.5) allCandidates.push('returnee');
+  // Real-life events: family matters, homesickness, dressing-room friction.
+  const familyPlayers = uc.players.filter(p => p.age >= 25 && !p.isType2);
+  const foreignPlayers = uc.players.filter(p => p.name.includes('・') || /^[ァ-ヶー]+$/.test(p.name));
+  if (familyPlayers.length) allCandidates.push('family_care', 'family_birth');
+  if (foreignPlayers.length) allCandidates.push('homesick');
+  if (uc.players.length >= 2) allCandidates.push('clash', 'leak');
+  if (benched.some(p => (p.benchStreak || 0) >= 2 || (p.morale ?? 80) <= 60)) allCandidates.push('sns_trouble');
+  if (youngsters.length) allCandidates.push('late');
   if (tiredList.length || starters.length) allCandidates.push('slump');
   if (scorers.length || stars.length) allCandidates.push('salary');
 
   const categoryMap = {
-    training: ['awaken', 'mentor', 'combo', 'abroad_loan'],
-    front: ['sponsor_deal', 'europe', 'domestic_offer', 'agent_offer', 'returnee', 'scout_request', 'media_doc', 'salary'],
-    medical: ['slump', 'legend_visit', 'national', 'fan'],
+    training: ['awaken', 'mentor', 'combo', 'abroad_loan', 'clash', 'late'],
+    front: ['sponsor_deal', 'europe', 'domestic_offer', 'agent_offer', 'returnee', 'scout_request', 'salary', 'sns_trouble', 'leak'],
+    medical: ['slump', 'national', 'fan', 'family_care', 'family_birth', 'homesick'],
     all: allCandidates
   };
   let candidates = allCandidates;
@@ -3329,7 +3356,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all') {
   const lastType = state.lastPersonalEventType || lastPersonalEventType;
   const filtered = candidates.filter(t => t !== lastType);
   const pool = filtered.length ? filtered : candidates;
-  const type = pool[Math.floor(Math.random() * pool.length)];
+  const type = forcedType || pool[Math.floor(Math.random() * pool.length)];
   lastPersonalEventType = type;
   state.lastPersonalEventType = type;
 
@@ -4042,6 +4069,332 @@ function triggerRandomPersonalEvent(forced = false, category = 'all') {
     return true;
   }
 
+  if (type === 'family_care') {
+    const p = familyPlayers[Math.floor(Math.random() * familyPlayers.length)];
+    showEventCinema({
+      theme: 'facility',
+      badge: 'FAMILY｜家庭の事情',
+      stamp: '家族のために',
+      visualHTML: '🏠',
+      subtitle: `${uc.name} ${p.role || p.pos}｜${p.age}歳`,
+      title: `${p.name}「家族の看病で、少し休ませてください」`,
+      dialogue: `「監督、言い出しにくいのですが…家族が体調を崩して、しばらく看病と通院の付き添いが必要になりました。数試合、休みをもらえませんか。チームに迷惑をかけるのは承知の上です。」`,
+      chips: [`${p.role || p.pos} ${p.name}`, `OVR ${p.ovr}`, `士気 ${p.morale ?? 80}%`],
+      actions: [
+        {
+          label: '特別休暇を2節与える（2節離脱／士気+18／支持率+2）',
+          primary: true,
+          onClick: () => {
+            p.leave = 2; p.starter = false;
+            p.morale = Math.min(100, (p.morale ?? 80) + 18);
+            state.fanSupport = Math.min(100, state.fanSupport + 2);
+            ensureNoInjuredStarters(uc);
+            state.news.unshift(`🏠 ${p.name}に家族看病の特別休暇（2節離脱）。クラブの温かい対応が話題に`);
+            saveGame(false); renderAll();
+            showToast(`${p.name}に特別休暇を与えました（2節離脱）`, 'emerald');
+          }
+        },
+        {
+          label: '1節だけ認める（1節離脱／士気+6）',
+          onClick: () => {
+            p.leave = 1; p.starter = false;
+            p.morale = Math.min(100, (p.morale ?? 80) + 6);
+            ensureNoInjuredStarters(uc);
+            state.news.unshift(`🏠 ${p.name}が家庭の事情で1節離脱`);
+            saveGame(false); renderAll();
+            showToast(`${p.name}が1節離脱します`, 'emerald');
+          }
+        },
+        {
+          label: '今はチームを優先してほしい（士気-18）',
+          onClick: () => {
+            p.morale = Math.max(10, (p.morale ?? 80) - 18);
+            state.news.unshift(`🏠 ${p.name}の休暇希望は見送りに。本人は落胆…`);
+            saveGame(false); renderAll();
+            showToast(`${p.name}の士気が下がりました…`, 'rose');
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'family_birth') {
+    const poolB = uc.players.filter(p => p.age >= 24 && p.age <= 36 && !p.isType2);
+    const p = poolB[Math.floor(Math.random() * poolB.length)];
+    const isBirth = Math.random() < 0.6;
+    showEventCinema({
+      theme: 'sign',
+      badge: 'CELEBRATION｜うれしい報告',
+      stamp: isBirth ? '誕生!!' : '結婚!!',
+      visualHTML: isBirth ? '👶' : '💍',
+      subtitle: `${uc.name} ${p.role || p.pos}｜${p.age}歳`,
+      title: isBirth ? `${p.name}に子どもが誕生！` : `${p.name}が結婚を発表！`,
+      dialogue: isBirth
+        ? `「監督、報告があります！無事に子どもが生まれました。家族のためにも、これまで以上にピッチで結果を出します！」`
+        : `「監督、入籍しました！支えてくれる家族ができた分、責任を持ってプレーします。」`,
+      chips: [`${p.role || p.pos} ${p.name}`, `OVR ${p.ovr}`],
+      actions: [
+        {
+          label: 'クラブからお祝いを贈る（資金-¥0.05億／全員士気+5／支持率+2）',
+          primary: true,
+          onClick: () => {
+            state.funds = Number(Math.max(0, state.funds - 0.05).toFixed(2));
+            p.morale = 100;
+            uc.players.forEach(pl => { pl.morale = Math.min(100, (pl.morale ?? 80) + 5); });
+            state.fanSupport = Math.min(100, state.fanSupport + 2);
+            state.news.unshift(`${isBirth ? '👶' : '💍'} ${p.name}に${isBirth ? '子どもが誕生' : '結婚の'}うれしい報告。チーム全体が祝福ムード`);
+            saveGame(false); renderAll();
+            showToast('チーム全体が祝福ムードに包まれました！', 'emerald');
+          }
+        },
+        {
+          label: '言葉で祝福する（本人の士気100）',
+          onClick: () => {
+            p.morale = 100;
+            state.news.unshift(`${isBirth ? '👶' : '💍'} ${p.name}に${isBirth ? '子どもが誕生' : '結婚の'}報告。本人の士気は最高潮`);
+            saveGame(false); renderAll();
+            showToast(`${p.name}の士気がMAXになりました！`, 'emerald');
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'homesick') {
+    const p = foreignPlayers[Math.floor(Math.random() * foreignPlayers.length)];
+    showEventCinema({
+      theme: 'national',
+      badge: 'HOMESICK｜家族と離れた生活',
+      stamp: '異国の地で',
+      visualHTML: '✈️',
+      subtitle: `${uc.name} ${p.role || p.pos}｜${p.age}歳`,
+      title: `${p.name}、家族と離れた生活に寂しさ…`,
+      dialogue: `「監督…家族と離れて暮らす生活が長くなって、正直、少し参っています。ピッチでは全力を尽くしますが、気持ちの整理に力を貸してもらえませんか。」`,
+      chips: [`${p.role || p.pos} ${p.name}`, `OVR ${p.ovr}`, `士気 ${p.morale ?? 80}%`],
+      actions: [
+        {
+          label: '家族の呼び寄せを支援する（資金-¥0.2億／士気+22）',
+          primary: true,
+          onClick: () => {
+            if (state.funds < 0.2) { showToast('資金が不足しています（¥0.2億必要）', 'rose'); return; }
+            state.funds = Number((state.funds - 0.2).toFixed(2));
+            p.morale = Math.min(100, (p.morale ?? 80) + 22);
+            state.news.unshift(`✈️ ${p.name}の家族呼び寄せをクラブが支援。本人の表情に明るさが戻る`);
+            saveGame(false); renderAll();
+            showToast(`${p.name}の士気が大きく回復しました！`, 'emerald');
+          }
+        },
+        {
+          label: '帰省休暇を1節与える（1節離脱／士気+12）',
+          onClick: () => {
+            p.leave = 1; p.starter = false;
+            p.morale = Math.min(100, (p.morale ?? 80) + 12);
+            ensureNoInjuredStarters(uc);
+            state.news.unshift(`✈️ ${p.name}がリフレッシュのため1節帰省`);
+            saveGame(false); renderAll();
+            showToast(`${p.name}が1節帰省します`, 'emerald');
+          }
+        },
+        {
+          label: '励まして様子を見る（士気-6）',
+          onClick: () => {
+            p.morale = Math.max(10, (p.morale ?? 80) - 6);
+            state.news.unshift(`✈️ ${p.name}のホームシックは様子見に。本人の表情は曇ったまま`);
+            saveGame(false); renderAll();
+            showToast(`${p.name}の士気が少し下がりました`, 'rose');
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'clash') {
+    const shuffled = [...uc.players].sort(() => Math.random() - 0.5);
+    const p1 = shuffled[0];
+    const p2 = shuffled[1];
+    const captain = uc.players.find(x => x.uid === uc.captainUid) || stars[0];
+    showEventCinema({
+      theme: 'alert',
+      badge: 'FRICTION｜チーム内のいざこざ',
+      stamp: '練習中に…',
+      visualHTML: '💢',
+      subtitle: `${uc.name} 練習場`,
+      title: `${p1.name}と${p2.name}が練習中に口論！`,
+      dialogue: `「紅白戦のプレーを巡って2人が言い争いに。『その判断じゃ勝てない！』『なら自分でやってみろ！』――周囲が止めに入る騒ぎになりました。このままではチームの空気に関わります。」`,
+      chips: [`${p1.name} 士気 ${p1.morale ?? 80}%`, `${p2.name} 士気 ${p2.morale ?? 80}%`],
+      actions: [
+        {
+          label: '2人を呼んで話し合わせる（両者士気+4）',
+          primary: true,
+          onClick: () => {
+            p1.morale = Math.min(100, (p1.morale ?? 80) + 4);
+            p2.morale = Math.min(100, (p2.morale ?? 80) + 4);
+            state.news.unshift(`💢 ${p1.name}と${p2.name}が監督室で話し合い、和解。勝ちたい気持ちの衝突だった`);
+            saveGame(false); renderAll();
+            showToast('2人は和解しました', 'emerald');
+          }
+        },
+        {
+          label: `主将${captain.name}に仲裁を任せる（主将士気+6／両者士気-2）`,
+          onClick: () => {
+            captain.morale = Math.min(100, (captain.morale ?? 80) + 6);
+            p1.morale = Math.max(10, (p1.morale ?? 80) - 2);
+            p2.morale = Math.max(10, (p2.morale ?? 80) - 2);
+            state.news.unshift(`💢 主将${captain.name}の仲裁で${p1.name}と${p2.name}の口論は収束`);
+            saveGame(false); renderAll();
+            showToast('主将の仲裁で一件落着', 'emerald');
+          }
+        },
+        {
+          label: '厳しく叱責して規律を示す（両者士気-10／他全員士気+2）',
+          onClick: () => {
+            p1.morale = Math.max(10, (p1.morale ?? 80) - 10);
+            p2.morale = Math.max(10, (p2.morale ?? 80) - 10);
+            uc.players.forEach(pl => { if (pl.uid !== p1.uid && pl.uid !== p2.uid) pl.morale = Math.min(100, (pl.morale ?? 80) + 2); });
+            state.news.unshift(`💢 ${p1.name}と${p2.name}に厳重注意。チームの規律は引き締まった`);
+            saveGame(false); renderAll();
+            showToast('規律は引き締まりましたが、2人の士気は低下…', 'rose');
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'sns_trouble') {
+    const cands = benched.filter(p => (p.benchStreak || 0) >= 2 || (p.morale ?? 80) <= 60);
+    const p = cands[Math.floor(Math.random() * cands.length)];
+    showEventCinema({
+      theme: 'press',
+      badge: 'SNS｜選手の投稿が話題に',
+      stamp: '火消し急務',
+      visualHTML: '📱',
+      subtitle: `${uc.name} ${p.role || p.pos}｜${p.age}歳`,
+      title: `${p.name}がSNSで出場機会への不満を投稿…`,
+      dialogue: `「『こんなに練習しても試合に出られないなら…』という${p.name}の投稿がファンの間で拡散。メディアも注目し始めています。本人の不満は本物です。どう対応しますか。」`,
+      chips: [`${p.role || p.pos} ${p.name}`, `控え ${p.benchStreak || 0} 試合連続`, `士気 ${p.morale ?? 80}%`],
+      actions: [
+        {
+          label: '本人と面談して火消しする（士気+8／支持率-1）',
+          primary: true,
+          onClick: () => {
+            p.morale = Math.min(100, (p.morale ?? 80) + 8);
+            state.fanSupport = Math.max(0, state.fanSupport - 1);
+            state.news.unshift(`📱 ${p.name}と面談し、SNS騒動は収束。本人の気持ちに寄り添った`);
+            saveGame(false); renderAll();
+            showToast('面談で騒動は収束しました', 'emerald');
+          }
+        },
+        {
+          label: 'クラブとして本人を擁護する（士気+12／支持率-4）',
+          onClick: () => {
+            p.morale = Math.min(100, (p.morale ?? 80) + 12);
+            state.fanSupport = Math.max(0, state.fanSupport - 4);
+            state.news.unshift(`📱 クラブが${p.name}を公式に擁護。本人は感謝も、一部ファンからは賛否`);
+            saveGame(false); renderAll();
+            showToast('本人は感謝していますが、支持率は少し低下…', 'rose');
+          }
+        },
+        {
+          label: '謝罪文を出させる（士気-10／支持率+1）',
+          onClick: () => {
+            p.morale = Math.max(10, (p.morale ?? 80) - 10);
+            state.fanSupport = Math.min(100, state.fanSupport + 1);
+            state.news.unshift(`📱 ${p.name}がSNS投稿を謝罪。騒動は収まったが本人の不満は残ったまま`);
+            saveGame(false); renderAll();
+            showToast('騒動は収まりましたが、本人の士気は低下…', 'rose');
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'leak') {
+    showEventCinema({
+      theme: 'press',
+      badge: 'LEAK｜内部情報のリーク',
+      stamp: '誰かが漏らした',
+      visualHTML: '📰',
+      subtitle: `${uc.name} クラブハウス`,
+      title: `チームの内部情報がメディアにリーク…`,
+      dialogue: `「明日の戦術とロッカールームの不満がスポーツ紙に掲載されました。内部の人間しか知らない内容です。チームの信頼関係が揺らぎかねません。」`,
+      chips: [`全選手の士気に影響`],
+      actions: [
+        {
+          label: 'チームミーティングで結束を呼びかける（全員士気+4）',
+          primary: true,
+          onClick: () => {
+            uc.players.forEach(pl => { pl.morale = Math.min(100, (pl.morale ?? 80) + 4); });
+            state.news.unshift(`📰 リーク騒動を受けて緊急ミーティング。監督の言葉でチームの結束はむしろ強まった`);
+            saveGame(false); renderAll();
+            showToast('チームの結束が強まりました', 'emerald');
+          }
+        },
+        {
+          label: '注意喚起だけして普段通りに振る舞う（支持率+1）',
+          onClick: () => {
+            state.fanSupport = Math.min(100, state.fanSupport + 1);
+            state.news.unshift(`📰 リーク騒動にクラブは冷静対応。動じない姿勢が評価された`);
+            saveGame(false); renderAll();
+            showToast('冷静な対応が評価されました', 'emerald');
+          }
+        },
+        {
+          label: '個別面談で心当たりを探る（1名の士気-12／他全員士気+2）',
+          onClick: () => {
+            const suspect = uc.players[Math.floor(Math.random() * uc.players.length)];
+            suspect.morale = Math.max(10, (suspect.morale ?? 80) - 12);
+            uc.players.forEach(pl => { if (pl.uid !== suspect.uid) pl.morale = Math.min(100, (pl.morale ?? 80) + 2); });
+            state.news.unshift(`📰 個別面談を実施。${suspect.name}は厳しい表情で監督室を後にした`);
+            saveGame(false); renderAll();
+            showToast('面談を終えましたが、空気は少し重くなりました', 'rose');
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'late') {
+    const p = youngsters[Math.floor(Math.random() * youngsters.length)];
+    showEventCinema({
+      theme: 'camp',
+      badge: 'DISCIPLINE｜練習遅刻',
+      stamp: '寝坊…',
+      visualHTML: '⏰',
+      subtitle: `${uc.name} ${p.role || p.pos}｜${p.age}歳`,
+      title: `${p.name}が全体練習に遅刻…`,
+      dialogue: `「す、すみません監督！寝坊しました…」若手の${p.name}が全体練習に20分遅刻。本人は平謝りですが、チームの規律をどう保ちますか。`,
+      chips: [`${p.role || p.pos} ${p.name}`, `士気 ${p.morale ?? 80}%`],
+      actions: [
+        {
+          label: '厳しく注意する（士気-6）',
+          primary: true,
+          onClick: () => {
+            p.morale = Math.max(10, (p.morale ?? 80) - 6);
+            state.news.unshift(`⏰ 遅刻の${p.name}に厳重注意。本人は深く反省`);
+            saveGame(false); renderAll();
+            showToast(`${p.name}は深く反省しています`, 'emerald');
+          }
+        },
+        {
+          label: '笑って許す（士気+8）',
+          onClick: () => {
+            p.morale = Math.min(100, (p.morale ?? 80) + 8);
+            state.news.unshift(`⏰ 遅刻の${p.name}を監督が笑って許し、練習場は和やかな空気に`);
+            saveGame(false); renderAll();
+            showToast('練習場が和やかな空気になりました', 'emerald');
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
   // Default: Community & Fan Event
   const p = stars[Math.floor(Math.random() * stars.length)];
   showEventCinema({
@@ -4596,7 +4949,8 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
   let keptPromisePlayer = null;
   const injuryReports = [];
   const returnReports = [];
-  const unrestCooldownOk = (state.round - (state.lastUnrestRound || 0)) >= 4;
+  const leaveReturnReports = [];
+  const unrestCooldownOk = (state.round - (state.lastUnrestRound || 0)) >= 3;
   uc.players.forEach(p => {
     const fatigueAtMatch = p.fatigue;
     const isInjured = (p.injured || 0) > 0;
@@ -4620,7 +4974,7 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
       if (p.promisedStart) {
         p.promisedStart = false;
         unrestCandidate = p;
-      } else if (unrestCooldownOk && !unrestCandidate && !p.isType2 && p.ovr >= 76 && p.benchStreak >= 5 && p.morale <= 45) {
+      } else if (unrestCooldownOk && !unrestCandidate && !p.isType2 && p.ovr >= 76 && p.benchStreak >= 4 && p.morale <= 55) {
         unrestCandidate = p;
       }
     }
@@ -4631,6 +4985,10 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
       p.injured--;
       p.benchStreak = 0;
       if (p.injured === 0) returnReports.push(p);
+    } else if ((p.leave || 0) > 0) {
+      p.leave--;
+      p.benchStreak = 0;
+      if (p.leave === 0) leaveReturnReports.push(p);
     } else if (p.starter && fatigueAtMatch >= 80) {
       const chance = fatigueAtMatch >= 90 ? 0.40 : fatigueAtMatch >= 85 ? 0.30 : 0.20;
       if (Math.random() < chance) {
@@ -4657,6 +5015,9 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
   returnReports.forEach(p => {
     state.news.unshift(`🔰 ${p.name}が負傷から復帰しました`);
   });
+  leaveReturnReports.forEach(p => {
+    state.news.unshift(`🏠 ${p.name}が家庭の事情を終えてチームに合流しました`);
+  });
   if (state.news.length > 30) state.news.pop();
 
   state.pointsHistory.push({ round: state.round, pts: uc.stats.pts });
@@ -4666,6 +5027,7 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
     const finalRank = getUserRank();
     const prize = finalRank === 1 ? 8.0 : finalRank <= 4 ? 4.0 : finalRank <= 10 ? 2.0 : 1.0;
     state.funds = Number((state.funds + prize).toFixed(2));
+    if (finalRank === 1) state.pendingTitleCelebration = true;
     state.news.unshift(`🏆 2026/27シーズン終了！最終順位 ${finalRank}位（分配金 +¥${prize.toFixed(1)}億獲得）`);
     showToast(`シーズン終了！最終順位 ${finalRank}位`, 'emerald');
   }
@@ -4696,7 +5058,11 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
     state.activeEffects = remaining;
   }
 
-  if (abroadReturned && state.round <= 38) {
+  if (state.pendingTitleCelebration) {
+    state.pendingTitleCelebration = false;
+    const celebType = Math.random() < 0.5 ? 'legend_visit' : 'media_doc';
+    setTimeout(() => triggerRandomPersonalEvent(true, 'all', celebType), 360);
+  } else if (abroadReturned && state.round <= 38) {
     setTimeout(() => showEventCinema({
       theme: 'awaken',
       badge: 'RETURN FROM EUROPE｜欧州短期留学から凱旋帰還!!',
@@ -4720,11 +5086,18 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
       chips: [`${keptPromisePlayer.name} OVR ${keptPromisePlayer.ovr}(+1)`, `士気 100%`],
       actions: [{ label: 'これからも頼むぞ！', primary: true }]
     }), 360);
-  } else if (unrestCandidate && state.round <= 38 && Math.random() < 0.35) {
+  } else if (unrestCandidate && state.round <= 38 && Math.random() < 0.55) {
     state.lastUnrestRound = state.round;
     setTimeout(() => triggerPlayerUnrestEvent(unrestCandidate), 360);
-  } else if (state.round <= 38 && Math.random() < 0.95) {
-    setTimeout(() => triggerRandomPersonalEvent(false, 'all'), 380);
+  } else if (state.round <= 38) {
+    // Special occasions (big-match eve / title race climax) can draw media
+    // features or legend visits; otherwise a regular event may occur.
+    const specialType = pickSpecialEventType();
+    if (specialType && Math.random() < 0.6) {
+      setTimeout(() => triggerRandomPersonalEvent(true, 'all', specialType), 380);
+    } else if (Math.random() < 0.95) {
+      setTimeout(() => triggerRandomPersonalEvent(false, 'all'), 380);
+    }
   }
 }
 
@@ -4902,7 +5275,7 @@ function renderPreMatchPanel() {
   showAllBtn.classList.remove('hidden');
   showAllBtn.textContent = preMatchShowAllPos ? `「${reqRole}」適性のみ` : '全控えを表示';
 
-  const benchAll = uc.players.filter(p => !p.starter && (p.injured || 0) <= 0);
+  const benchAll = uc.players.filter(p => !p.starter && (p.injured || 0) <= 0 && (p.leave || 0) <= 0);
   const suitable = benchAll
     .map(p => ({ p, fit: getRoleFit(p, reqRole) }))
     .filter(x => preMatchShowAllPos || x.fit.level >= 1)
@@ -5541,7 +5914,7 @@ function renderMatchUI() {
   ).join('');
 
   const uc = state.clubs[state.userClubId];
-  const bench = uc.players.filter(p => !p.starter && (p.injured || 0) <= 0).sort((x, y) => y.ovr - x.ovr).slice(0, 4);
+  const bench = uc.players.filter(p => !p.starter && (p.injured || 0) <= 0 && (p.leave || 0) <= 0).sort((x, y) => y.ovr - x.ovr).slice(0, 4);
   const tiredStarter = uc.players.filter(p => p.starter && p.pos !== 'GK').sort((x, y) => y.fatigue - x.fatigue)[0];
   const subEl = document.getElementById('m-sub-panel');
   if (!liveMatch.running || liveMatch.finished || liveMatch.subsLeft <= 0 || !bench.length || !tiredStarter) {
@@ -5618,6 +5991,7 @@ function renderSquadTab(uc) {
           <span title="コンディション（疲労 ${p.fatigue}%）" class="text-sm">${p.fatigue >= 70 ? '😫' : p.fatigue >= 35 ? '😐' : '😄'}</span>
           ${!p.starter && (p.benchStreak || 0) >= 2 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">控${p.benchStreak}</span>` : ''}
           ${(p.injured || 0) > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-600/30 text-rose-200 font-bold">🏥離脱${p.injured}節</span>` : ''}
+          ${(p.leave || 0) > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-600/30 text-sky-200 font-bold">🏠離脱${p.leave}節</span>` : ''}
           <span class="text-[11px] ${p.fatigue > 55 ? 'text-rose-400' : 'text-emerald-400'}">疲労 ${p.fatigue}%</span>
           <span class="font-black text-sky-400 w-10 text-right">OVR ${p.ovr}</span>
         </div>
@@ -5635,6 +6009,10 @@ function renderSquadTab(uc) {
       const clickedP = uc.players.find(p => p.uid === uid);
       if (clickedP && (clickedP.injured || 0) > 0) {
         showToast(`🏥 ${clickedP.name}は負傷離脱中です（あと${clickedP.injured}節）`, 'rose');
+        return;
+      }
+      if (clickedP && (clickedP.leave || 0) > 0) {
+        showToast(`🏠 ${clickedP.name}は家庭の事情で離脱中です（あと${clickedP.leave}節）`, 'rose');
         return;
       }
       if (!selectedSwapId) {
@@ -5706,7 +6084,7 @@ function openPlayerDetailModal(uid) {
     </div>
     <div class="p-2 rounded-xl bg-slate-950 border border-slate-800">
       <div class="text-[10px] text-slate-400">疲労</div>
-      <div class="text-xs font-black ${p.fatigue > 55 ? 'text-rose-400' : 'text-emerald-400'} mt-0.5">${p.fatigue}%${(p.injured || 0) > 0 ? ` <span class="text-rose-300">🏥離脱${p.injured}節</span>` : ''}</div>
+      <div class="text-xs font-black ${p.fatigue > 55 ? 'text-rose-400' : 'text-emerald-400'} mt-0.5">${p.fatigue}%${(p.injured || 0) > 0 ? ` <span class="text-rose-300">🏥離脱${p.injured}節</span>` : ''}${(p.leave || 0) > 0 ? ` <span class="text-sky-300">🏠離脱${p.leave}節</span>` : ''}</div>
     </div>
     <div class="p-2 rounded-xl bg-slate-950 border border-slate-800">
       <div class="text-[10px] text-slate-400">士気</div>
@@ -6972,7 +7350,7 @@ window.addEventListener('DOMContentLoaded', () => {
       });
     });
     // A new season starts with a clean bill of health for everyone.
-    Object.values(state.clubs).forEach(c => c.players.forEach(p => { p.injured = 0; }));
+    Object.values(state.clubs).forEach(c => c.players.forEach(p => { p.injured = 0; p.leave = 0; }));
     const returnedLoans = [];
     if (Array.isArray(state.loanedOut)) {
       state.loanedOut.forEach(lo => {

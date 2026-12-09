@@ -1544,7 +1544,7 @@
       <section id="tab-nt" class="hidden space-y-5">
         <div class="glass-card rounded-2xl p-5">
           <h2 class="text-base font-extrabold text-white mb-1">🇯🇵 日本代表スタッフ</h2>
-          <p class="text-xs text-slate-400 mb-3">監督は兼任のあなた。スタッフは現在フリーの指導者から自分で選びます。世界的名将へのオファーも可能です（選手として所属中の人はスタッフにできません）。</p>
+          <p class="text-xs text-slate-400 mb-3">監督は兼任のあなた。スタッフはJ1の監督・コーチ経験者などから自分で選びます（クラブとの兼任も可）。世界的名将へのオファーも可能です（選手として所属中の人はスタッフにできません）。</p>
           <div id="nt-staff" class="space-y-3"></div>
         </div>
         <div class="glass-card rounded-2xl p-5">
@@ -3613,6 +3613,33 @@ const NT_EXTRA_CANDIDATES = [
   { name: '塩貝健人', pos: 'FW', club: 'NEC', age: 20, ovr: 78 },
   { name: '熊坂光希', pos: 'FW', club: '柏', age: 24, ovr: 77 },
   { name: '佐藤恵允', pos: 'FW', club: '岡山', age: 24, ovr: 76 }
+];
+
+const NT_EXTRA_COACHES = [
+  { name: '横内昭展', from: '元日本代表ヘッドコーチ', rating: 4 },
+  { name: '手倉森誠', from: '元日本代表コーチ', rating: 4 },
+  { name: '風間八宏', from: '元川崎フロンターレ監督', rating: 4 },
+  { name: '長谷川健太', from: '元FC東京・名古屋監督', rating: 4 },
+  { name: 'ミハイロ・ペトロヴィッチ', from: '元浦和・広島監督', rating: 4 },
+  { name: '名良橋晃', from: '元日本代表コーチ', rating: 3 },
+  { name: '齊藤俊秀', from: '元日本代表コーチ', rating: 3 },
+  { name: '秋田豊', from: '元日本代表コーチ', rating: 3 },
+  { name: '城福浩', from: '元FC東京監督', rating: 3 },
+  { name: '相馬直樹', from: '元鹿島・町田監督', rating: 3 },
+  { name: '曹貴裁', from: '元湘南・京都監督', rating: 3 },
+  { name: '片野坂知宏', from: '元G大阪・大分監督', rating: 3 },
+  { name: '大槻毅', from: '元浦和レッズ監督', rating: 3 },
+  { name: '吉田達磨', from: '元新潟・甲府監督', rating: 3 },
+  { name: '木山隆之', from: '元岡山・千葉監督', rating: 3 }
+];
+const NT_EXTRA_GK_COACHES = [
+  { name: '曽ヶ端準', from: '鹿島アントラーズGKコーチ', rating: 4 },
+  { name: 'シジマール', from: '元日本代表GKコーチ', rating: 4 },
+  { name: '川俣則幸', from: '元日本代表GKコーチ', rating: 3 },
+  { name: '高桑大二朗', from: '元横浜F・マリノスGKコーチ', rating: 3 },
+  { name: '土肥洋一', from: '元FC東京GKコーチ', rating: 3 },
+  { name: '伊藤裕二', from: '元名古屋グランパスGKコーチ', rating: 3 },
+  { name: '前川和也', from: '元サンフレッチェ広島GK', rating: 3 }
 ];
 const NT_STAFF = [
   { role: 'ヘッドコーチ', name: '横内昭展' },
@@ -7719,15 +7746,20 @@ function ntTeamBonus() {
 const NT_STAFF_ROLES = [['head', 'ヘッドコーチ'], ['coach', 'コーチ'], ['gk', 'GKコーチ']];
 function ntStaffCandidates(role) {
   const busy = activePlayerNames();
-  staffEmployedNames().forEach(n => busy.add(n));
   Object.values(state.ntStaff || {}).forEach(st => { if (st) busy.add(st.name); });
-  const list = [];
-  STAFF_POOL.filter(x => !busy.has(x.name)).forEach(x => {
-    const mapped = x.role === 'head' ? 'head' : x.role === 'gk' ? 'gk' : 'coach';
-    if (mapped === role) list.push({ name: x.name, from: x.from, rating: x.rating, fee: 0, world: false });
-  });
-  if (role === 'head') WORLD_COACHES.filter(c => !busy.has(c.name)).forEach(c => list.push({ name: c.name, from: c.from, rating: 5, fee: c.fee, world: true }));
-  return list.sort((a, b) => b.rating - a.rating);
+  const byName = new Map();
+  const add = (name, from, rating, fee, world) => { if (name && !busy.has(name) && !byName.has(name)) byName.set(name, { name, from, rating, fee: fee || 0, world: !!world }); };
+  if (role === 'head' || role === 'coach') {
+    STAFF_POOL.filter(x => x.role === 'head' || x.role === 'dev').forEach(x => add(x.name, x.from, x.rating));
+    NT_EXTRA_COACHES.forEach(x => add(x.name, x.from, x.rating));
+    OFFICIAL_CLUBS.forEach(c => { if (c.manager) add(c.manager, c.name + '監督', 3); });
+  }
+  if (role === 'head') WORLD_COACHES.forEach(c => add(c.name, c.from, 5, c.fee, true));
+  if (role === 'gk') {
+    STAFF_POOL.filter(x => x.role === 'gk').forEach(x => add(x.name, x.from, x.rating));
+    NT_EXTRA_GK_COACHES.forEach(x => add(x.name, x.from, x.rating));
+  }
+  return [...byName.values()].sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name, 'ja'));
 }
 function hireNtStaff(role, name) {
   const cand = ntStaffCandidates(role).find(c => c.name === name);
@@ -7900,7 +7932,7 @@ function renderNtTab(uc) {
       html += '<div class="rounded-xl bg-slate-900/60 border border-slate-800 p-3"><div class="flex items-center justify-between gap-2 flex-wrap"><span class="text-sm font-bold text-white">' + label + '</span>' + (cur ? '<span class="text-xs text-slate-300">' + cur.name + '（' + cur.from + '／評価' + '★'.repeat(cur.rating) + '）</span><button data-nt-fire="' + role + '" class="px-2 py-1 rounded bg-slate-800 text-[11px] text-rose-300">退任</button>' : '<span class="text-xs text-slate-500">未任命</span>') + '</div>';
       if (!cur) {
         const cands = ntStaffCandidates(role);
-        html += cands.length ? '<div class="flex flex-wrap gap-2 mt-2">' + cands.map(c => '<button data-nt-hire="' + role + '|' + c.name + '" class="px-2.5 py-1.5 rounded-lg bg-sky-900/70 border border-sky-700 text-[11px] text-sky-100">' + c.name + '（' + c.from + '／' + '★'.repeat(c.rating) + (c.world ? '／オファー ¥' + c.fee.toFixed(1) + '億' : '／フリー') + '）</button>').join('') + '</div>' : '<p class="text-[11px] text-slate-500 mt-2">現在フリーの候補はいません（選手として所属中の人は選べません）。</p>';
+        html += cands.length ? '<div class="flex flex-wrap gap-2 mt-2">' + cands.map(c => '<button data-nt-hire="' + role + '|' + c.name + '" class="px-2.5 py-1.5 rounded-lg bg-sky-900/70 border border-sky-700 text-[11px] text-sky-100">' + c.name + '（' + c.from + '／' + '★'.repeat(c.rating) + (c.world ? '／オファー ¥' + c.fee.toFixed(1) + '億' : '') + '）</button>').join('') + '</div>' : '<p class="text-[11px] text-slate-500 mt-2">候補はいません（選手として所属中の人は選べません）。</p>';
       }
       html += '</div>';
     });

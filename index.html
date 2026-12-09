@@ -2844,7 +2844,7 @@ function startPreSeasonNegotiationCinema(player, club) {
             subtitle: `${club.name} 開幕前補強（${gachaDraft.negotiated.length}人目）`,
             title: `${player.name}の完全移籍が正式決定！`,
             dialogue: `「${mgr}監督の熱いオファーに心を動かされました！${club.name}のユニフォームを着て、開幕から全力を尽くします！」`,
-            chips: [`${player.pos} ${player.name}`, `OVR ${player.ovr}`, `移籍金 ¥${fullFee}億`, `残予算 ¥${gachaDraft.remainingFunds.toFixed(2)}億`],
+            chips: [`${player.pos} ${player.name}`, `${player.age}歳`, `OVR ${player.ovr}`, `移籍金 ¥${fullFee}億`, `残予算 ¥${gachaDraft.remainingFunds.toFixed(2)}億`],
             actions: [{ label: '交渉ルームへ戻る', primary: true }]
           });
         }, 120);
@@ -2870,7 +2870,7 @@ function startPreSeasonNegotiationCinema(player, club) {
               subtitle: `${club.name} 開幕前補強（${gachaDraft.negotiated.length}人目）`,
               title: `${player.name}を ¥${discFee}億 で獲得成立！`,
               dialogue: `「${mgr}監督のビジョンと熱意が決め手となり、${player.originClubShort}側も条件を譲歩！お得な条件で完全移籍が成立しました！」`,
-              chips: [`${player.pos} ${player.name}`, `節約 ¥${(fullFee - discFee).toFixed(2)}億`, `残予算 ¥${gachaDraft.remainingFunds.toFixed(2)}億`],
+              chips: [`${player.pos} ${player.name}`, `${player.age}歳`, `節約 ¥${(fullFee - discFee).toFixed(2)}億`, `残予算 ¥${gachaDraft.remainingFunds.toFixed(2)}億`],
               actions: [{ label: '素晴らしい！', primary: true }]
             });
           }, 120);
@@ -2911,7 +2911,7 @@ function startPreSeasonNegotiationCinema(player, club) {
               subtitle: `${player.originClubShort} → ${club.name}（2026/27期限付き移籍）`,
               title: `${player.name}の期限付き移籍加入が決定！`,
               dialogue: `「${mgr}監督のもとで成長するチャンスをいただきありがとうございます！今シーズン、${club.short}の勝利のために全力を尽くします！」`,
-              chips: [`期限付き移籍`, `${player.pos} ${player.name}`, `レンタル料 ¥${loanFee}億`, `残予算 ¥${gachaDraft.remainingFunds.toFixed(2)}億`],
+              chips: [`期限付き移籍`, `${player.pos} ${player.name}`, `${player.age}歳`, `レンタル料 ¥${loanFee}億`, `残予算 ¥${gachaDraft.remainingFunds.toFixed(2)}億`],
               actions: [{ label: '交渉ルームへ戻る', primary: true }]
             });
           }, 120);
@@ -2998,7 +2998,7 @@ function openPreSeasonTradeCinema(targetPlayer, club) {
               subtitle: `${club.short} ⇄ ${targetPlayer.originClubShort} 電撃交換トレード`,
               title: `${offerP.name} ⇄ ${targetPlayer.name} トレード成立！`,
               dialogue: `「${mgr}監督の決断により、${offerP.name}（＋調整金 ¥${diffFee}億）との電撃トレードが成立！${targetPlayer.name}が${club.name}へ電撃加入します！」`,
-              chips: [`IN ${targetPlayer.name}(OVR${targetPlayer.ovr})`, `OUT ${offerP.name}(OVR${offerP.ovr})`, `調整金 ¥${diffFee}億`],
+              chips: [`IN ${targetPlayer.name}（${targetPlayer.age}歳／OVR${targetPlayer.ovr}）`, `OUT ${offerP.name}（${offerP.age}歳／OVR${offerP.ovr}）`, `調整金 ¥${diffFee}億`],
               actions: [{ label: '交渉ルームへ戻る', primary: true }]
             });
           }, 120);
@@ -3273,7 +3273,7 @@ function signPlayerFromClub(fromClub, player, fee, uc) {
     subtitle: `${uc.name} 新戦力お披露目会見`,
     title: `${pl.name} 完全移籍加入決定！`,
     dialogue: `「${uc.name}の一員になれて光栄です。監督のサッカーにいち早くフィットして、サポーターの皆さんとタイトルを獲りたいです！」`,
-    chips: [`${pl.pos} #${pl.no}`, `OVR ${pl.ovr}`, `移籍金 ¥${fee.toFixed(2)}億`],
+    chips: [`${pl.pos} #${pl.no}`, `${pl.age}歳`, `OVR ${pl.ovr}`, `移籍金 ¥${fee.toFixed(2)}億`],
     actions: [{ label: 'チームに合流させる', primary: true }]
   });
   return true;
@@ -3894,7 +3894,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${vet.name}(${vet.age}歳) → ${y.name}(${y.age}歳)`,
       title: `ベテラン${vet.name}が若手に極意を伝授！`,
       dialogue: `「監督、${y.name}の動きを見ていて昔の自分を思い出しました。試合勘とポジショニングのコツを俺からマンツーマンで叩き込んでやってもいいですか？」`,
-      chips: [`師匠 ${vet.name} (OVR ${vet.ovr})`, `弟子 ${y.name} (OVR ${y.ovr})`],
+      chips: [`師匠 ${vet.name}（${vet.age}歳／OVR ${vet.ovr}）`, `弟子 ${y.name}（${y.age}歳／OVR ${y.ovr}）`],
       actions: [
         {
           label: 'ぜひ任せる！特訓ペアを組ませる（若手OVR+2 / 2人の士気+15）',
@@ -3938,7 +3938,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${dest} から正式オファー到着`,
       title: `${p.name}に欧州移籍のビッグオファー！`,
       dialogue: `「${dest}から${p.name}への完全移籍オファー（移籍金 ¥${offerFee}億）が届きました。本人は『海外挑戦にも惹かれるが、監督の考え次第で残留も真剣に考える』と話しています。」`,
-      chips: [`${p.pos} ${p.name}`, `OVR ${p.ovr}`, `提示額 ¥${offerFee}億`],
+      chips: [`${p.pos} ${p.name}`, `${p.age}歳`, `OVR ${p.ovr}`, `提示額 ¥${offerFee}億`],
       actions: [
         {
           label: `高額移籍金 ¥${offerFee}億 で欧州へ送り出す`,
@@ -3998,7 +3998,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${bidder.name} から正式オファー到着`,
       title: `${p.name}に${bidder.short}から国内移籍オファー！`,
       dialogue: `「${bidder.name}から${p.name}への完全移籍オファー（移籍金 ¥${fee}億）が届きました。ライバルクラブへの流出は痛いですが、資金繰りとスカッドの若返りを考えれば検討の余地はあります。本人は『監督の判断に従います』と話しています。」`,
-      chips: [`${p.pos} ${p.name}`, `OVR ${p.ovr}`, `提示額 ¥${fee}億`, `移籍先 ${bidder.short}`],
+      chips: [`${p.pos} ${p.name}`, `${p.age}歳`, `OVR ${p.ovr}`, `提示額 ¥${fee}億`, `移籍先 ${bidder.short}`],
       actions: [
         {
           label: `移籍金 ¥${fee}億 で${bidder.short}へ放出する`,
@@ -4129,7 +4129,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
               subtitle: `${uc.name} 新戦力お披露目会見`,
               title: `${pl.name}、Jリーグ電撃復帰！`,
               dialogue: `「日本のピッチに戻ってきました。${uc.name}でタイトルを獲るために全力を尽くします。サポーターの皆さん、熱い応援をお願いします！」`,
-              chips: [`${pl.pos} #${pl.no}`, `OVR ${pl.ovr}`, `移籍金 ¥${fee}億`],
+              chips: [`${pl.pos} #${pl.no}`, `${pl.age}歳`, `OVR ${pl.ovr}`, `移籍金 ¥${fee}億`],
               actions: [{ label: 'チームに合流させる', primary: true }]
             });
           }
@@ -4341,7 +4341,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `国際Aマッチ 代表メンバー発表`,
       title: `${p.name}が${natTeam}メンバーに選出！`,
       dialogue: `「${uc.name}での活躍が評価され、${p.name}が${natTeam}メンバーに招集されました！『クラブの代表として恥じないプレーを見せてきます！』と気合十分です。」`,
-      chips: [`${p.pos} ${p.name}`, `OVR +1 成長`, `支持率 +4%`, `協賛ボーナス +¥0.4億`],
+      chips: [`${p.pos} ${p.name}`, `${p.age}歳`, `OVR +1 成長`, `支持率 +4%`, `協賛ボーナス +¥0.4億`],
       actions: [
         {
           label: '胸を張って送り出す！',
@@ -4373,7 +4373,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${uc.name} ${p.pos} #${p.no}｜疲労 ${p.fatigue}%`,
       title: `${p.name}が疲労と不調を相談`,
       dialogue: `「監督、正直ここ数試合、足が重くて自分のイメージ通りに動けていません…。ケガをする前にどう調整すべきか相談させてください。」`,
-      chips: [`疲労 ${p.fatigue}%`, `機嫌 ${p.morale ?? 80}%`, `OVR ${p.ovr}`],
+      chips: [`${p.age}歳`, `疲労 ${p.fatigue}%`, `機嫌 ${p.morale ?? 80}%`, `OVR ${p.ovr}`],
       actions: [
         {
           label: '特別リカバリー休養を与える（疲労-25 / 士気+15）',
@@ -4412,7 +4412,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${uc.name} 主力選手からの要望`,
       title: `${p.name}が契約見直しを希望`,
       dialogue: `「監督、今季ここまでチームの勝利に結果で応えてきた自負があります。クラブの顔として、もう少し条件面でも評価していただけませんか？」`,
-      chips: [`${p.goals}得点 ${p.assists}アシスト`, `OVR ${p.ovr}`, `契約一時金 ¥0.5億`],
+      chips: [`${p.age}歳`, `${p.goals}得点 ${p.assists}アシスト`, `OVR ${p.ovr}`, `契約一時金 ¥0.5億`],
       actions: [
         {
           label: '評価して条件アップを承認（資金-¥0.5億 / 士気MAX / OVR+1）',
@@ -4579,7 +4579,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `提携クラブ（ドイツ・オランダ）短期育成プログラム`,
       title: `${y.name}（${y.age}歳）に欧州短期武者修行の打診！`,
       dialogue: `「提携先の欧州クラブから${y.name}の特別短期トレーニング招待が届きました！費用 ¥0.4億 を投資すれば、3節後に飛躍的な成長（OVR +3）を遂げて戻ってきます！」`,
-      chips: [`対象 ${y.name}(OVR ${y.ovr})`, `3節後に OVR +3 成長`, `費用 ¥0.4億`],
+      chips: [`対象 ${y.name}（${y.age}歳／OVR ${y.ovr}）`, `3節後に OVR +3 成長`, `費用 ¥0.4億`],
       actions: [
         {
           label: '欧州短期留学へ送り出す（¥0.4億 → 3節後OVR+3）',
@@ -4616,7 +4616,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${uc.name} ${p.role || p.pos}｜${p.age}歳`,
       title: `${p.name}「家族の看病で、少し休ませてください」`,
       dialogue: `「監督、言い出しにくいのですが…家族が体調を崩して、しばらく看病と通院の付き添いが必要になりました。数試合、休みをもらえませんか。チームに迷惑をかけるのは承知の上です。」`,
-      chips: [`${p.role || p.pos} ${p.name}`, `OVR ${p.ovr}`, `士気 ${p.morale ?? 80}%`],
+      chips: [`${p.role || p.pos} ${p.name}`, `${p.age}歳`, `OVR ${p.ovr}`, `士気 ${p.morale ?? 80}%`],
       actions: [
         {
           label: '特別休暇を2節与える（2節離脱／士気+18／支持率+2）',
@@ -4670,7 +4670,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       dialogue: isBirth
         ? `「監督、報告があります！無事に子どもが生まれました。家族のためにも、これまで以上にピッチで結果を出します！」`
         : `「監督、入籍しました！支えてくれる家族ができた分、責任を持ってプレーします。」`,
-      chips: [`${p.role || p.pos} ${p.name}`, `OVR ${p.ovr}`],
+      chips: [`${p.role || p.pos} ${p.name}`, `${p.age}歳`, `OVR ${p.ovr}`],
       actions: [
         {
           label: 'クラブからお祝いを贈る（資金-¥0.05億／全員士気+5／支持率+2）',
@@ -4769,7 +4769,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${uc.name} ${p.role || p.pos}｜${p.age}歳`,
       title: `${p.name}、家族と離れた生活に寂しさ…`,
       dialogue: `「監督…家族と離れて暮らす生活が長くなって、正直、少し参っています。ピッチでは全力を尽くしますが、気持ちの整理に力を貸してもらえませんか。」`,
-      chips: [`${p.role || p.pos} ${p.name}`, `OVR ${p.ovr}`, `士気 ${p.morale ?? 80}%`],
+      chips: [`${p.role || p.pos} ${p.name}`, `${p.age}歳`, `OVR ${p.ovr}`, `士気 ${p.morale ?? 80}%`],
       actions: homesickActions
     });
     return true;
@@ -4794,7 +4794,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${uc.name} 練習場`,
       title: `${p1.name}と${p2.name}が練習中に口論！`,
       dialogue: `「紅白戦のプレーを巡って2人が言い争いに。『その判断じゃ勝てない！』『なら自分でやってみろ！』――周囲が止めに入る騒ぎになりました。このままではチームの空気に関わります。」`,
-      chips: [`${p1.name} 士気 ${p1.morale ?? 80}%`, `${p2.name} 士気 ${p2.morale ?? 80}%`],
+      chips: [`${p1.name}（${p1.age}歳） 士気 ${p1.morale ?? 80}%`, `${p2.name}（${p2.age}歳） 士気 ${p2.morale ?? 80}%`],
       actions: [
         {
           label: '2人を呼んで話し合わせる（両者士気+4）',
@@ -4845,7 +4845,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${uc.name} ${p.role || p.pos}｜${p.age}歳`,
       title: `${p.name}がSNSで出場機会への不満を投稿…`,
       dialogue: `「『こんなに練習しても試合に出られないなら…』という${p.name}の投稿がファンの間で拡散。メディアも注目し始めています。本人の不満は本物です。どう対応しますか。」`,
-      chips: [`${p.role || p.pos} ${p.name}`, `控え ${p.benchStreak || 0} 試合連続`, `士気 ${p.morale ?? 80}%`],
+      chips: [`${p.role || p.pos} ${p.name}`, `${p.age}歳`, `控え ${p.benchStreak || 0} 試合連続`, `士気 ${p.morale ?? 80}%`],
       actions: [
         {
           label: '本人と面談して火消しする（士気+8／支持率-1）',
@@ -4980,7 +4980,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${uc.name} ${culprit.role || culprit.pos}｜${culprit.age}歳`,
       title: `内部リークの犯人が判明…`,
       dialogue: `「明日の戦術とロッカールームの様子がスポーツ紙に掲載されました。${reasonText}」`,
-      chips: [`犯人 ${culprit.name}`, `理由 ${reasonLabel}`, `士気 ${culprit.morale ?? 80}%`],
+      chips: [`犯人 ${culprit.name}（${culprit.age}歳）`, `理由 ${reasonLabel}`, `士気 ${culprit.morale ?? 80}%`],
       actions: leakActions
     });
     return true;
@@ -4999,7 +4999,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${uc.name} ${cap.role || cap.pos}｜${cap.age}歳`,
       title: `主将${cap.name}が監督室を訪れた`,
       dialogue: `「監督、チームを代表して言わせてください。最近の戦い方に、選手の間で少し迷いが出ています。一度、選手だけのミーティングを開かせてもらえませんか。」`,
-      chips: [`主将 ${cap.name}`, `OVR ${cap.ovr}`, `士気 ${cap.morale ?? 80}%`],
+      chips: [`主将 ${cap.name}（${cap.age}歳）`, `OVR ${cap.ovr}`, `士気 ${cap.morale ?? 80}%`],
       actions: [
         {
           label: '選手ミーティングを認める（全員士気+5／主将士気+8）',
@@ -5086,7 +5086,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${uc.name} サポーター有志`,
       title: `「${target.name}をもっと使ってほしい」要望書が届いた`,
       dialogue: `「出場機会の少ない${target.name}（OVR ${target.ovr}）のプレーが見たい、という署名入りの要望書がクラブに届きました。地元紙も取り上げ、ちょっとした話題になっています。」`,
-      chips: [`${target.role || target.pos} ${target.name}`, `OVR ${target.ovr}`, `控え ${target.benchStreak || 0} 試合連続`],
+      chips: [`${target.role || target.pos} ${target.name}`, `${target.age}歳`, `OVR ${target.ovr}`, `控え ${target.benchStreak || 0} 試合連続`],
       actions: petitionActions
     });
     return true;
@@ -5139,7 +5139,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${uc.name} スポンサー担当`,
       title: `スポンサーが${star.name}のCM撮影を要望`,
       dialogue: `「次のホームゲームに合わせて、${star.name}選手を新商品のCMに起用したいんです。」スポンサーからのありがたい申し出ですが、大事な試合の直前です。誰を行かせますか。`,
-      chips: [`${star.role || star.pos} ${star.name}`, `OVR ${star.ovr}`, `疲労 ${star.fatigue || 0}%`],
+      chips: [`${star.role || star.pos} ${star.name}`, `${star.age}歳`, `OVR ${star.ovr}`, `疲労 ${star.fatigue || 0}%`],
       actions: sponsorActions
     });
     return true;
@@ -5506,7 +5506,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${uc.name} ${ace.role || ace.pos}｜${ace.age}歳`,
       title: `${ace.name}の代理人が特別ボーナスを要求`,
       dialogue: `「今季の活躍に見合う特別ボーナスを、と${ace.name}の代理人から連絡がありました。エースの機嫌は、チームの成績に直結します。」`,
-      chips: [`${ace.role || ace.pos} ${ace.name}`, `OVR ${ace.ovr}`, `士気 ${ace.morale ?? 80}%`],
+      chips: [`${ace.role || ace.pos} ${ace.name}`, `${ace.age}歳`, `OVR ${ace.ovr}`, `士気 ${ace.morale ?? 80}%`],
       actions: bonusActions
     });
     return true;
@@ -5698,6 +5698,8 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       .filter(x => !x.isLoan && !x.isType2 && ((x.injured || 0) >= 2 || (x.age >= 34 && x.ovr >= 78) || x.age >= 37))
       .sort((a, b) => b.ovr - a.ovr)[0];
     if (!p) return false;
+    const secondTime = (p.retireTalkCount || 0) >= 1;
+    p.retireTalkCount = (p.retireTalkCount || 0) + 1;
     const retirePlayer = () => {
       const idx = uc.players.findIndex(x => x.uid === p.uid);
       if (idx < 0) return;
@@ -5718,7 +5720,9 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       visualHTML: '🩺',
       subtitle: `${uc.name} ${p.role || p.pos}｜${p.age}歳`,
       title: `${p.name}に、現役続行は困難との診断…`,
-      dialogue: `「長年の負担で故障が限界に達しています。これ以上プレーを続ければ、日常生活にも支障が出かねません。」チームドクターの宣告に、${p.name}は静かにうつむきました。本人は「まだやれる」と思っています。どう向き合いますか。`,
+      dialogue: secondTime
+        ? `「${p.name}の故障は、前回の診断からさらに悪化しています。これ以上の現役続行は、ドクターとして許可できません。」2度目の宣告です。もう現役続行の選択肢はありません。${p.name}の今後をどうしますか。`
+        : `「長年の負担で故障が限界に達しています。これ以上プレーを続ければ、日常生活にも支障が出かねません。」チームドクターの宣告に、${p.name}は静かにうつむきました。本人は「まだやれる」と思っています。どう向き合いますか。`,
       chips: [`${p.role || p.pos} ${p.name}`, `OVR ${p.ovr}`, `${p.age}歳`],
       actions: [
         {
@@ -5748,7 +5752,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
             showToast(`${p.name}がコーチに就任しました`, 'emerald');
           }
         },
-        {
+        ...(!secondTime ? [{
           label: 'セカンドオピニオンを求める（半分は現役続行、半分は引退確定）',
           onClick: () => {
             if (Math.random() < 0.5) {
@@ -5777,7 +5781,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
             saveGame(false); renderAll();
             showToast(`${p.name}は現役を続けます`, 'rose');
           }
-        }
+        }] : [])
       ]
     });
     return true;
@@ -5793,7 +5797,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `${uc.name} ${p.role || p.pos}｜${p.age}歳`,
       title: `${p.name}が全体練習に遅刻…`,
       dialogue: `「す、すみません監督！寝坊しました…」若手の${p.name}が全体練習に20分遅刻。本人は平謝りですが、チームの規律をどう保ちますか。`,
-      chips: [`${p.role || p.pos} ${p.name}`, `士気 ${p.morale ?? 80}%`],
+      chips: [`${p.role || p.pos} ${p.name}`, `${p.age}歳`, `士気 ${p.morale ?? 80}%`],
       actions: [
         {
           label: '厳しく注意する（士気-6）',
@@ -6525,7 +6529,7 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
       subtitle: `${uc.name} 育成プログラム完了`,
       title: `${abroadReturned.name}が欧州から一回り大きくなって帰還！`,
       dialogue: `「欧州の激しいインテンシティを体感して、プレーの判断速度が別次元になりました！これからの試合で必ず結果を出します！」`,
-      chips: [`${abroadReturned.role || abroadReturned.pos} ${abroadReturned.name}`, `新OVR ${abroadReturned.ovr}`, `士気 MAX`],
+      chips: [`${abroadReturned.role || abroadReturned.pos} ${abroadReturned.name}`, `${abroadReturned.age}歳`, `新OVR ${abroadReturned.ovr}`, `士気 MAX`],
       actions: [{ label: '頼もしい戦力だ！', primary: true }]
     }), 360);
   } else if (keptPromisePlayer && state.round <= 38) {
@@ -6537,7 +6541,7 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
       subtitle: `${uc.name} 監督と選手の絆`,
       title: `${keptPromisePlayer.name}「約束を守ってくれてありがとうございます！」`,
       dialogue: `「スタメン起用の約束を果たしてくれた${state.managerName || uc.manager}監督のためなら、これからもピッチで体を張ります！」`,
-      chips: [`${keptPromisePlayer.name} OVR ${keptPromisePlayer.ovr}(+1)`, `士気 100%`],
+      chips: [`${keptPromisePlayer.name}（${keptPromisePlayer.age}歳） OVR ${keptPromisePlayer.ovr}(+1)`, `士気 100%`],
       actions: [{ label: 'これからも頼むぞ！', primary: true }]
     }), 360);
   } else if (unrestCandidate && state.round <= 38 && Math.random() < 0.55) {

@@ -1366,7 +1366,7 @@
         </div>
 
         <div class="glass-card rounded-2xl p-5">
-          <h2 class="text-base font-extrabold text-white mb-3">クラブ施設投資（Lv.1〜Lv.5）</h2>
+          <h2 class="text-base font-extrabold text-white mb-3">クラブ施設投資（Lv.1〜Lv.10）</h2>
           <div id="facility-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
         </div>
       </section>
@@ -1626,7 +1626,7 @@ const FACILITIES = [
   { id: 'stadium', name: 'スタジアム設備',   desc: 'ホーム入場料収入がアップ',     baseCost: 2.5, effectText: lv => `入場料 +${(lv-1)*18}%` },
   { id: 'ground',  name: 'クラブハウス・練習場', desc: '毎節の選手成長効率がアップ', baseCost: 2.2, effectText: lv => `成長率 +${(lv-1)*25}%` },
   { id: 'medical', name: 'メディカルセンター', desc: '試合後の疲労回復量がアップ',   baseCost: 2.0, effectText: lv => `疲労回復 +${(lv-1)*4}` },
-  { id: 'scout',   name: 'スカウト・分析網', desc: '移籍金割引＆ユース品質向上',   baseCost: 2.0, effectText: lv => `移籍金 -${(lv-1)*7}%` }
+  { id: 'scout',   name: 'スカウト・分析網', desc: '移籍金割引＆ユース品質向上',   baseCost: 2.0, effectText: lv => `移籍金 -${Math.min(50, (lv-1)*7)}%` }
 ];
 
 // =========================================================================
@@ -3472,12 +3472,16 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
   if (benched.length) allCandidates.push('fan_petition');
   if (stars.length) allCandidates.push('sponsor_request');
   if ((state.youthTeam || []).some(p => p.age <= 17 && p.ovr >= 66)) allCandidates.push('youth_demand');
+  allCandidates.push('naming_rights', 'sponsor_renewal');
+  if (state.funds >= 2) allCandidates.push('repair_bill');
+  if (stars.length && state.funds >= 0.6) allCandidates.push('ace_bonus');
+  if ((state.seasonCount || 1) >= 4 && state.funds >= 10 && (state.facilities.stadium || 1) < 10) allCandidates.push('stadium_move');
   if (tiredList.length || starters.length) allCandidates.push('slump');
   if (scorers.length || stars.length) allCandidates.push('salary');
 
   const categoryMap = {
     training: ['awaken', 'mentor', 'combo', 'abroad_loan', 'clash', 'late', 'captain_talk', 'youth_demand'],
-    front: ['sponsor_deal', 'europe', 'domestic_offer', 'agent_offer', 'returnee', 'scout_request', 'salary', 'sns_trouble', 'leak', 'fan_petition', 'sponsor_request', 'ref_protest'],
+    front: ['sponsor_deal', 'europe', 'domestic_offer', 'agent_offer', 'returnee', 'scout_request', 'salary', 'sns_trouble', 'leak', 'fan_petition', 'sponsor_request', 'ref_protest', 'naming_rights', 'sponsor_renewal', 'repair_bill', 'ace_bonus', 'stadium_move'],
     medical: ['slump', 'national', 'fan', 'family_care', 'family_birth', 'homesick'],
     all: allCandidates
   };
@@ -4870,6 +4874,275 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       dialogue: `「前節の判定への抗議が『過度なもの』だったとして、リーグの規律委員会が罰金を検討しています。クラブとして、どう対応しますか。」`,
       chips: [`想定罰金 ¥0.2億`, `支持率 ${state.fanSupport}%`],
       actions: protestActions
+    });
+    return true;
+  }
+
+  if (type === 'stadium_move') {
+    // The relocation question: the old stadium is aging and the city has
+    // offered land. Costs scale with the club's wealth so the decision
+    // stays heavy even for a rich late-game club.
+    const funds = state.funds;
+    const buildCost = Number(Math.max(20, funds * 0.35).toFixed(2));
+    const rebuildCost = Number(Math.max(12, funds * 0.22).toFixed(2));
+    const repairCost = Number(Math.max(4, funds * 0.08).toFixed(2));
+    const stadLv = state.facilities.stadium || 1;
+    const moveActions = [
+      {
+        label: `郊外の新スタジアムへ移転する（資金-¥${buildCost}億／スタジアムLv+2／支持率-4）`,
+        primary: true,
+        onClick: () => {
+          state.funds = Number((state.funds - buildCost).toFixed(2));
+          state.facilities.stadium = Math.min(10, stadLv + 2);
+          state.fanSupport = Math.max(0, state.fanSupport - 4);
+          state.news.unshift(`🏟️ 新スタジアムへの移転が決定！総工費¥${buildCost}億。「遠くなる」とサポーターからは不安の声も`);
+          saveGame(false); renderAll();
+          showToast('新スタジアム移転が決まりました', 'emerald');
+        }
+      },
+      {
+        label: `現在の場所で建て替える（資金-¥${rebuildCost}億／スタジアムLv+1／支持率+3）`,
+        onClick: () => {
+          state.funds = Number((state.funds - rebuildCost).toFixed(2));
+          state.facilities.stadium = Math.min(10, stadLv + 1);
+          state.fanSupport = Math.min(100, state.fanSupport + 3);
+          state.news.unshift(`🏟️ スタジアムは現在地で建て替えへ（¥${rebuildCost}億）。思い出の地を守る決断にサポーター歓喜`);
+          saveGame(false); renderAll();
+          showToast('現在地での建て替えが決まりました', 'emerald');
+        }
+      },
+      {
+        label: `大規模改修で延命する（資金-¥${repairCost}億／支持率+1）`,
+        onClick: () => {
+          state.funds = Number((state.funds - repairCost).toFixed(2));
+          state.fanSupport = Math.min(100, state.fanSupport + 1);
+          state.news.unshift(`🏟️ スタジアムは大規模改修で延命（¥${repairCost}億）。移転問題は先送りになった`);
+          saveGame(false); renderAll();
+          showToast('改修で当面はしのぎます', 'emerald');
+        }
+      },
+      {
+        label: '結論を先送りする（支持率-2）',
+        onClick: () => {
+          state.fanSupport = Math.max(0, state.fanSupport - 2);
+          state.news.unshift(`🏟️ スタジアム移転問題は結論先送り。「老朽化を放置するのか」と批判も`);
+          saveGame(false); renderAll();
+          showToast('先送りが批判を招きました…', 'rose');
+        }
+      }
+    ];
+    showEventCinema({
+      theme: 'facility',
+      badge: 'STADIUM｜スタジアム移転問題',
+      stamp: '老朽化が限界に',
+      visualHTML: '🏟️',
+      subtitle: `${uc.name} 本拠地`,
+      title: `スタジアムの移転・建て替え問題が浮上`,
+      dialogue: `「築年数が経ち、老朽化が目立ってきました。市からは郊外の広い土地の提供案もあります。クラブの未来を左右する決断です。どうしますか。」`,
+      chips: [`現在のスタジアム Lv.${stadLv}`, `クラブ資金 ¥${funds.toFixed(1)}億`],
+      actions: moveActions
+    });
+    return true;
+  }
+
+  if (type === 'naming_rights') {
+    showEventCinema({
+      theme: 'press',
+      badge: 'NAMING｜スタジアム命名権',
+      stamp: '2社からオファー',
+      visualHTML: '🏟️',
+      subtitle: `${uc.name} 本拠地`,
+      title: `スタジアム命名権に2社からオファーが届いた`,
+      dialogue: `「本拠地の名前を企業名に変える命名権のオファーが、全国チェーンと地元企業から届いています。金額も、サポーターの受け止めも対照的です。」`,
+      chips: [`クラブ資金 ¥${state.funds.toFixed(1)}億`, `支持率 ${state.fanSupport}%`],
+      actions: [
+        {
+          label: '全国チェーンと契約する（資金+¥5億／支持率-3）',
+          primary: true,
+          onClick: () => {
+            state.funds = Number((state.funds + 5).toFixed(2));
+            state.fanSupport = Math.max(0, state.fanSupport - 3);
+            state.news.unshift(`🏟️ スタジアム命名権を全国チェーンに売却（¥5億）。「名前が変わるのは寂しい」との声も`);
+            saveGame(false); renderAll();
+            showToast('命名権で¥5億が入りました', 'emerald');
+          }
+        },
+        {
+          label: '地元企業と契約する（資金+¥2億／支持率+3）',
+          onClick: () => {
+            state.funds = Number((state.funds + 2).toFixed(2));
+            state.fanSupport = Math.min(100, state.fanSupport + 3);
+            state.news.unshift(`🏟️ スタジアム命名権は地元企業と契約（¥2億）。地域密着の姿勢が好感を集めた`);
+            saveGame(false); renderAll();
+            showToast('地元企業との契約が好評です', 'emerald');
+          }
+        },
+        {
+          label: 'どちらも断り、名前を守る（支持率+2）',
+          onClick: () => {
+            state.fanSupport = Math.min(100, state.fanSupport + 2);
+            state.news.unshift(`🏟️ 命名権の売却は見送り。「伝統の名前を守った」とサポーターが称賛`);
+            saveGame(false); renderAll();
+            showToast('名前を守る決断が称賛されました', 'emerald');
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'repair_bill') {
+    showEventCinema({
+      theme: 'alert',
+      badge: 'REPAIR｜施設の修繕費',
+      stamp: '台風の爪痕',
+      visualHTML: '🔧',
+      subtitle: `${uc.name} 施設管理`,
+      title: `台風でスタジアムと練習場に被害…修繕費が必要に`,
+      dialogue: `「屋根の一部と練習場のピッチがやられました。完全復旧には¥1.5億、応急処置なら¥0.4億です。自治体の補助金も申請できますが、通るかどうかは分かりません。」`,
+      chips: [`クラブ資金 ¥${state.funds.toFixed(1)}億`],
+      actions: [
+        {
+          label: '完全復旧する（資金-¥1.5億／支持率+2）',
+          primary: true,
+          onClick: () => {
+            state.funds = Number((state.funds - 1.5).toFixed(2));
+            state.fanSupport = Math.min(100, state.fanSupport + 2);
+            state.news.unshift(`🔧 被害を受けた施設を完全復旧（¥1.5億）。迅速な対応が評価された`);
+            saveGame(false); renderAll();
+            showToast('施設は元通りになりました', 'emerald');
+          }
+        },
+        {
+          label: '応急処置で済ませる（資金-¥0.4億／支持率-2）',
+          onClick: () => {
+            state.funds = Number((state.funds - 0.4).toFixed(2));
+            state.fanSupport = Math.max(0, state.fanSupport - 2);
+            state.news.unshift(`🔧 修繕は応急処置のみ。「ケチった」とは言わないが、施設の古さは否めない`);
+            saveGame(false); renderAll();
+            showToast('当面は応急処置でしのぎます', 'rose');
+          }
+        },
+        {
+          label: '自治体の補助金を申請する（半分は¥0.5億で済み、半分は却下で¥1.5億）',
+          onClick: () => {
+            if (Math.random() < 0.5) {
+              state.funds = Number((state.funds - 0.5).toFixed(2));
+              state.news.unshift(`🔧 補助金が通り、修繕費は¥0.5億で済んだ。自治体との関係も良好に`);
+              saveGame(false); renderAll();
+              showToast('補助金が通りました！', 'emerald');
+            } else {
+              state.funds = Number((state.funds - 1.5).toFixed(2));
+              state.fanSupport = Math.max(0, state.fanSupport - 1);
+              state.news.unshift(`🔧 補助金は却下され、結局¥1.5億の自己負担に。時間だけが過ぎた`);
+              saveGame(false); renderAll();
+              showToast('補助金は却下されました…', 'rose');
+            }
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'sponsor_renewal') {
+    showEventCinema({
+      theme: 'press',
+      badge: 'SPONSOR｜契約更新交渉',
+      stamp: '来季の胸スポンサー',
+      visualHTML: '🤝',
+      subtitle: `${uc.name} フロント`,
+      title: `メインスポンサーの契約更新交渉が始まった`,
+      dialogue: `「来季のメインスポンサー契約の更新時期です。今のスポンサーは¥3億での更新を提示しています。強気に出れば増額の余地も、地元スポンサーへの乗り換え案もあります。」`,
+      chips: [`現在の提示 ¥3億`, `支持率 ${state.fanSupport}%`],
+      actions: [
+        {
+          label: '提示通り更新する（資金+¥3億／支持率+1）',
+          primary: true,
+          onClick: () => {
+            state.funds = Number((state.funds + 3).toFixed(2));
+            state.fanSupport = Math.min(100, state.fanSupport + 1);
+            state.news.unshift(`🤝 メインスポンサーと¥3億で契約更新。安定した関係が続く`);
+            saveGame(false); renderAll();
+            showToast('¥3億で契約更新しました', 'emerald');
+          }
+        },
+        {
+          label: '強気に増額を要求する（半分は¥5.5億、半分は破談）',
+          onClick: () => {
+            if (Math.random() < 0.5) {
+              state.funds = Number((state.funds + 5.5).toFixed(2));
+              state.news.unshift(`🤝 強気の交渉が実り、スポンサー料は¥5.5億に増額！`);
+              saveGame(false); renderAll();
+              showToast('増額交渉が成功しました！', 'emerald');
+            } else {
+              state.fanSupport = Math.max(0, state.fanSupport - 3);
+              state.news.unshift(`🤝 増額交渉は決裂し、スポンサーは撤退…。次の探し直しになった`);
+              saveGame(false); renderAll();
+              showToast('交渉決裂…スポンサーを失いました', 'rose');
+            }
+          }
+        },
+        {
+          label: '地元スポンサーに乗り換える（資金+¥1.8億／支持率+4）',
+          onClick: () => {
+            state.funds = Number((state.funds + 1.8).toFixed(2));
+            state.fanSupport = Math.min(100, state.fanSupport + 4);
+            state.news.unshift(`🤝 メインスポンサーは地元企業へ。金額は下がっても、地域との絆は深まった`);
+            saveGame(false); renderAll();
+            showToast('地元スポンサーとの契約が好評です', 'emerald');
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'ace_bonus') {
+    const ace = (ownedStars[0] || stars[0]);
+    if (!ace) return false;
+    const bonusActions = [
+      {
+        label: '特別ボーナス¥0.6億を払う（本人士気+14）',
+        primary: true,
+        onClick: () => {
+          state.funds = Number((state.funds - 0.6).toFixed(2));
+          ace.morale = Math.min(100, (ace.morale ?? 80) + 14);
+          state.news.unshift(`💴 ${ace.name}に特別ボーナス¥0.6億。本人は「クラブのために全力を」と笑顔`);
+          saveGame(false); renderAll();
+          showToast(`${ace.name}の士気が上がりました`, 'emerald');
+        }
+      },
+      {
+        label: '「タイトルを獲ったら払う」と約束する（前金¥0.3億／本人士気+5）',
+        onClick: () => {
+          state.funds = Number((state.funds - 0.3).toFixed(2));
+          ace.morale = Math.min(100, (ace.morale ?? 80) + 5);
+          state.news.unshift(`💴 ${ace.name}のボーナスは「タイトル獲得時」の約束に。前金¥0.3億で合意`);
+          saveGame(false); renderAll();
+          showToast('約束で折り合いました', 'emerald');
+        }
+      },
+      {
+        label: '要求を断る（本人士気-12）',
+        onClick: () => {
+          ace.morale = Math.max(10, (ace.morale ?? 80) - 12);
+          state.news.unshift(`💴 ${ace.name}のボーナス要求は見送りに。本人は不満げな表情…`);
+          saveGame(false); renderAll();
+          showToast(`${ace.name}の士気が下がりました…`, 'rose');
+        }
+      }
+    ];
+    showEventCinema({
+      theme: 'press',
+      badge: 'BONUS｜エースのボーナス要求',
+      stamp: '代理人から連絡',
+      visualHTML: '💴',
+      subtitle: `${uc.name} ${ace.role || ace.pos}｜${ace.age}歳`,
+      title: `${ace.name}の代理人が特別ボーナスを要求`,
+      dialogue: `「今季の活躍に見合う特別ボーナスを、と${ace.name}の代理人から連絡がありました。エースの機嫌は、チームの成績に直結します。」`,
+      chips: [`${ace.role || ace.pos} ${ace.name}`, `OVR ${ace.ovr}`, `士気 ${ace.morale ?? 80}%`],
+      actions: bonusActions
     });
     return true;
   }
@@ -6762,8 +7035,8 @@ function renderClubTab(uc) {
           <p class="text-xs text-slate-400 mt-1">${f.desc}</p>
           <div class="text-xs font-bold text-emerald-400 mt-2">現在効果 ${f.effectText(lv)}</div>
         </div>
-        <button data-fac="${f.id}" data-cost="${cost}" ${lv >= 5 ? 'disabled' : ''} class="fac-up-btn mt-3 w-full py-2 rounded-xl text-xs font-bold transition ${lv >= 5 ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-500 text-white'}">
-          ${lv >= 5 ? '最大レベル到達' : `拡張投資（¥${cost}億）`}
+        <button data-fac="${f.id}" data-cost="${cost}" ${lv >= 10 ? 'disabled' : ''} class="fac-up-btn mt-3 w-full py-2 rounded-xl text-xs font-bold transition ${lv >= 10 ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-500 text-white'}">
+          ${lv >= 10 ? '最大レベル到達' : `拡張投資（¥${cost}億）`}
         </button>
       </div>`;
   }).join('');
@@ -6863,7 +7136,7 @@ function renderTransferTab(uc) {
   const q = (document.getElementById('tf-search').value || '').trim().toLowerCase();
   const pos = document.getElementById('tf-pos').value;
   const sortBy = document.getElementById('tf-sort').value;
-  const disc = 1 - (state.facilities.scout - 1) * 0.07;
+  const disc = Math.max(0.5, 1 - (state.facilities.scout - 1) * 0.07);
 
   const ownedNames = new Set(uc.players.map(p => p.name));
   let pool = [];
@@ -8230,7 +8503,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const lastNames = ['高橋', '佐藤', '鈴木', '田中', '小林', '渡辺', '伊藤', '中村', '山本', '加藤'];
     const firstNames = ['翔太', '蓮', '悠斗', '陽翔', '蒼', '陸', '颯太', '大和'];
     const name = `${lastNames[Math.floor(Math.random()*lastNames.length)]}${firstNames[Math.floor(Math.random()*firstNames.length)]}`;
-    const base = 62 + state.facilities.scout * 2 + Math.floor(Math.random() * 5);
+    const base = 62 + Math.min(state.facilities.scout, 8) * 2 + Math.floor(Math.random() * 5);
     const newP = makeYouthPlayer(name, pos, 15 + Math.floor(Math.random() * 3), base);
     newP.originClubId = uc.id; newP.originClubShort = uc.short;
     if (!Array.isArray(state.youthTeam)) state.youthTeam = [];

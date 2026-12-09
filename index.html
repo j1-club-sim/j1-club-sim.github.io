@@ -4130,18 +4130,42 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
   }
 
   if (type === 'scout_request') {
+    // A position only counts as a weakness when there is a real problem:
+    // starters clearly below the team's level, too few bodies for the
+    // formation, or a steep drop-off to the backup. A stacked squad (six
+    // goalkeepers, a 95-rated starter) must never trigger a request.
     const groups = ['GK', 'DF', 'MF', 'FW'];
+    const allStarters = uc.players.filter(p => p.starter);
+    const teamAvg = allStarters.length ? allStarters.reduce((s, p) => s + p.ovr, 0) / allStarters.length : 0;
     const groupInfo = groups.map(g => {
       const st = uc.players.filter(p => p.starter && p.pos === g);
+      const members = uc.players.filter(p => p.pos === g && !p.isType2);
       const avg = st.length ? st.reduce((s, p) => s + p.ovr, 0) / st.length : 0;
-      return { g, avg, depth: uc.players.filter(p => p.pos === g).length };
-    }).sort((a, b) => (a.avg - b.avg) || (a.depth - b.depth));
+      const bestBackup = members.filter(p => !p.starter).reduce((m, p) => Math.max(m, p.ovr), 0);
+      const need = st.length + 2;
+      const qualityGap = teamAvg - avg;
+      const depthShort = Math.max(0, need - members.length);
+      const dropOff = st.length ? avg - bestBackup : 0;
+      let score = 0;
+      if (qualityGap >= 3) score += qualityGap * 2;
+      score += depthShort * 3;
+      if (dropOff >= 10) score += 2;
+      return { g, avg, depth: members.length, need, bestBackup, qualityGap, depthShort, dropOff, score };
+    }).sort((a, b) => b.score - a.score);
     const weak = groupInfo[0];
+    if (!weak || weak.score < 4) return false;
+    const qualityDriven = weak.qualityGap >= 3;
+    const minOvr = qualityDriven ? weak.avg - 1 : weak.bestBackup;
+    const reason = qualityDriven
+      ? `先発の平均OVRがチーム平均より${weak.qualityGap.toFixed(1)}低く、質の底上げが必要です`
+      : weak.depthShort > 0
+        ? `在籍が${weak.depth}名しかおらず、${weak.need}名は必要なポジションが手薄です`
+        : `先発と控えの実力差が${weak.dropOff.toFixed(0)}もあり、控えの底上げが必要です`;
     const recs = [];
     Object.values(state.clubs).forEach(c => {
       if (c.id === uc.id || c.players.length <= 14) return;
       c.players.forEach(pl => {
-        if (!pl.isLoan && pl.pos === weak.g) recs.push({ pl, club: c });
+        if (!pl.isLoan && pl.pos === weak.g && pl.ovr > minOvr) recs.push({ pl, club: c });
       });
     });
     recs.sort((a, b) => b.pl.ovr - a.pl.ovr);
@@ -4166,7 +4190,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       visualHTML: '📋',
       subtitle: `チーム編成担当からの推薦リスト`,
       title: `編成担当「${weak.g}の補強をお願いします」`,
-      dialogue: `「監督、編成担当です。現在のスカッドを分析したところ、最も手薄なのは【${weak.g}】です（先発平均OVR ${weak.avg.toFixed(1)}／在籍${weak.depth}名）。他クラブから獲得可能な推薦選手を3名リストアップしました。チームの底上げに、ぜひ獲得をお願いします。」`,
+      dialogue: `「監督、編成担当です。現在のスカッドを分析したところ、補強が必要なのは【${weak.g}】です。${reason}（先発平均OVR ${weak.avg.toFixed(1)}／在籍${weak.depth}名）。今の戦力を上回る推薦選手を${top.length}名リストアップしました。チームの底上げに、ぜひ獲得をお願いします。」`,
       chips: [`弱点ポジション ${weak.g}`, `先発平均OVR ${weak.avg.toFixed(1)}`, ...top.map(({ pl, club }) => `${pl.name}（${club.short}）`)],
       actions
     });

@@ -3453,6 +3453,7 @@ function signPlayerFromClub(fromClub, player, fee, uc) {
   showEventCinema({
     theme: 'press',
     badge: 'CONTRACT SIGNED｜新加入記者会見',
+    image: 'assets/ev_signing.webp',
     stamp: '移籍成立',
     visualHTML: `<div class="w-12 h-12">${makeCrestSVG(uc)}</div>`,
     subtitle: `${uc.name} 新戦力お披露目会見`,
@@ -4365,6 +4366,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'europe',
       badge: 'OVERSEAS OFFER｜欧州クラブ獲得オファー',
+      image: 'assets/ev_europe_offer.webp',
       stamp: `¥${offerFee}億`,
       visualHTML: '✈️',
       subtitle: `${dest} から正式オファー到着`,
@@ -4425,6 +4427,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'europe',
       badge: 'DOMESTIC OFFER｜国内クラブ獲得オファー',
+      image: 'assets/ev_negotiation.webp',
       stamp: `¥${fee}億`,
       visualHTML: '📩',
       subtitle: `${bidder.name} から正式オファー到着`,
@@ -4493,6 +4496,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'sign',
       badge: 'AGENT CONTACT｜代理人からの売り込み',
+      image: 'assets/ev_agent.webp',
       stamp: '獲得の好機',
       visualHTML: '🕴️',
       subtitle: `${club.name}所属 ${pl.name} の代理人から連絡`,
@@ -4534,6 +4538,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'national',
       badge: 'RETURN TO JAPAN｜海外組のJ復帰コンタクト',
+      image: 'assets/ev_return.webp',
       stamp: '代表クラス来日',
       visualHTML: '🇯🇵',
       subtitle: `${def.club} ${def.name} の代理人から連絡`,
@@ -4556,6 +4561,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
             showEventCinema({
               theme: 'press',
               badge: 'CONTRACT SIGNED｜新加入記者会見',
+              image: 'assets/ev_signing.webp',
               stamp: '電撃復帰',
               visualHTML: `<div class="w-12 h-12">${makeCrestSVG(uc)}</div>`,
               subtitle: `${uc.name} 新戦力お披露目会見`,
@@ -4688,6 +4694,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'alert',
       badge: 'TRANSFER REQUEST｜選手からの移籍志願',
+      image: 'assets/ev_loan.webp',
       stamp: '移籍志願',
       visualHTML: `<div class="text-center"><div class="text-2xl">🧳</div><div class="text-[10px] font-black text-rose-400">#${p.no}</div></div>`,
       subtitle: `${uc.name} ${p.pos}｜本人が移籍を希望`,
@@ -9066,6 +9073,7 @@ function renderTransferTab(uc) {
             showEventCinema({
               theme: 'press',
               badge: 'CONTRACT SIGNED｜新加入記者会見',
+              image: 'assets/ev_signing.webp',
               stamp: '移籍成立',
               visualHTML: `<div class="w-12 h-12">${makeCrestSVG(uc)}</div>`,
               subtitle: `${uc.name} 新戦力お披露目会見`,

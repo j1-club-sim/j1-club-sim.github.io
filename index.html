@@ -1040,6 +1040,7 @@
         <button data-tab="training" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-700/70 bg-slate-900 text-slate-300 transition">育成・練習</button>
         <button data-tab="youth" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-700/70 bg-slate-900 text-slate-300 transition">ユース</button>
         <button data-tab="club" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-700/70 bg-slate-900 text-slate-300 transition">クラブ経営</button>
+        <button data-tab="nt" id="tab-btn-nt" class="tab-btn hidden shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-sky-700/70 bg-sky-950 text-sky-200 transition">🇯🇵 日本代表</button>
         <button data-tab="transfer" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-700/70 bg-slate-900 text-slate-300 transition">獲得・スカウト</button>
         <button data-tab="release" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-700/70 bg-slate-900 text-slate-300 transition">放出</button>
         <button data-tab="table" class="tab-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border border-slate-700/70 bg-slate-900 text-slate-300 transition">順位・データ分析</button>
@@ -1537,6 +1538,27 @@
               <canvas id="chart-points"></canvas>
             </div>
           </div>
+        </div>
+      </section>
+      <!-- TAB: NATIONAL TEAM -->
+      <section id="tab-nt" class="hidden space-y-5">
+        <div class="glass-card rounded-2xl p-5">
+          <h2 class="text-base font-extrabold text-white mb-1">🇯🇵 日本代表スタッフ</h2>
+          <p class="text-xs text-slate-400 mb-3">クラブ監督との兼任です。代表ウィーク（第8・16・24・32節の後）に国際親善試合を指揮できます。</p>
+          <div id="nt-staff" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+        <div class="glass-card rounded-2xl p-5">
+          <h2 class="text-base font-extrabold text-white mb-1">招集メンバー</h2>
+          <p class="text-xs text-slate-400 mb-3">最新の日本代表メンバーに、自クラブの日本人選手（OVR76以上）が加わります。スタメンは能力順の自動選出（4-2-3-1）です。</p>
+          <div id="nt-squad" class="space-y-3"></div>
+        </div>
+        <div class="glass-card rounded-2xl p-5">
+          <h2 class="text-base font-extrabold text-white mb-3">国際親善試合</h2>
+          <div id="nt-match"></div>
+        </div>
+        <div class="glass-card rounded-2xl p-5">
+          <h2 class="text-base font-extrabold text-white mb-3">今シーズンの代表戦績</h2>
+          <div id="nt-results" class="space-y-2 text-sm"></div>
         </div>
       </section>
     </main>
@@ -3543,6 +3565,86 @@ const STAFF_ROLES = {
   dev: { label: '育成コーチ', effect: 'ユースの成長アップ（評価4以上）' },
   gk: { label: 'GKコーチ', effect: 'チーム守備アップ（評価4以上）' }
 };
+
+// ===== Japan national team (when the user manages the NT concurrently) =====
+// Squads reflect the current real-world national teams (2025-26 season).
+const JAPAN_NT_SQUAD = [
+  { name: '鈴木彩艶', pos: 'GK', club: 'パルマ', age: 23, ovr: 84 },
+  { name: '大迫敬介', pos: 'GK', club: '広島', age: 26, ovr: 80 },
+  { name: '早川友基', pos: 'GK', club: '鹿島', age: 26, ovr: 79 },
+  { name: '冨安健洋', pos: 'DF', club: 'アヤックス', age: 27, ovr: 85 },
+  { name: '板倉滉', pos: 'DF', club: 'アヤックス', age: 28, ovr: 84 },
+  { name: '伊藤洋輝', pos: 'DF', club: 'バイエルン', age: 26, ovr: 83 },
+  { name: '町田浩樹', pos: 'DF', club: 'ホッフェンハイム', age: 28, ovr: 81 },
+  { name: '菅原由勢', pos: 'DF', club: 'ブレーメン', age: 25, ovr: 81 },
+  { name: '谷口彰悟', pos: 'DF', club: 'シントトロイデン', age: 34, ovr: 80 },
+  { name: '渡辺剛', pos: 'DF', club: 'フェイエノールト', age: 28, ovr: 80 },
+  { name: '瀬古歩夢', pos: 'DF', club: 'ル・アーヴル', age: 25, ovr: 79 },
+  { name: '長友佑都', pos: 'DF', club: 'FC東京', age: 39, ovr: 78 },
+  { name: '遠藤航', pos: 'MF', club: 'リヴァプール', age: 32, ovr: 84 },
+  { name: '守田英正', pos: 'MF', club: 'スポルティング', age: 30, ovr: 83 },
+  { name: '久保建英', pos: 'MF', club: 'レアル・ソシエダ', age: 24, ovr: 86 },
+  { name: '三笘薫', pos: 'MF', club: 'ブライトン', age: 28, ovr: 87 },
+  { name: '堂安律', pos: 'MF', club: 'フランクフルト', age: 27, ovr: 85 },
+  { name: '鎌田大地', pos: 'MF', club: 'クリスタル・パレス', age: 29, ovr: 83 },
+  { name: '伊東純也', pos: 'MF', club: 'ヘンク', age: 32, ovr: 83 },
+  { name: '前田大然', pos: 'MF', club: 'セルティック', age: 28, ovr: 83 },
+  { name: '南野拓実', pos: 'MF', club: 'モナコ', age: 30, ovr: 82 },
+  { name: '中村敬斗', pos: 'MF', club: 'スタッド・ランス', age: 25, ovr: 82 },
+  { name: '佐野海舟', pos: 'MF', club: 'マインツ', age: 24, ovr: 81 },
+  { name: '田中碧', pos: 'MF', club: 'リーズ', age: 27, ovr: 81 },
+  { name: '上田綺世', pos: 'FW', club: 'フェイエノールト', age: 27, ovr: 84 },
+  { name: '小川航基', pos: 'FW', club: 'NEC', age: 28, ovr: 81 },
+  { name: '町野修斗', pos: 'FW', club: 'ボルシアMG', age: 26, ovr: 81 },
+  { name: '鈴木唯人', pos: 'FW', club: 'フライブルク', age: 24, ovr: 81 }
+];
+const NT_STAFF = [
+  { role: 'ヘッドコーチ', name: '横内昭展' },
+  { role: 'コーチ', name: '齊藤俊秀' },
+  { role: 'コーチ', name: '名良橋晃' },
+  { role: 'GKコーチ', name: '川口能活' },
+  { role: 'フィジカルコーチ', name: '松本良一' }
+];
+const NT_OPPONENTS = [
+  { name: '韓国', flag: '🇰🇷', ovr: 83, squad: [
+    { name: 'キム・スンギュ', pos: 'GK', ovr: 80 }, { name: 'チョ・ヒョヌ', pos: 'GK', ovr: 79 },
+    { name: 'キム・ミンジェ', pos: 'DF', ovr: 88 }, { name: 'イ・ハンボム', pos: 'DF', ovr: 78 }, { name: 'ソル・ヨンウ', pos: 'DF', ovr: 78 }, { name: 'キム・ムンファン', pos: 'DF', ovr: 76 },
+    { name: 'イ・ガンイン', pos: 'MF', ovr: 86 }, { name: 'ファン・インボム', pos: 'MF', ovr: 82 }, { name: 'ファン・ヒチャン', pos: 'MF', ovr: 82 }, { name: 'イ・ジェソン', pos: 'MF', ovr: 80 }, { name: 'ペ・ジュンホ', pos: 'MF', ovr: 78 },
+    { name: 'ソン・フンミン', pos: 'FW', ovr: 87 }, { name: 'チョ・ギュソン', pos: 'FW', ovr: 79 }, { name: 'オ・ヒョンギュ', pos: 'FW', ovr: 78 }
+  ] },
+  { name: 'オーストラリア', flag: '🇦🇺', ovr: 80, squad: [
+    { name: 'マシュー・ライアン', pos: 'GK', ovr: 81 }, { name: 'ポール・イッツォ', pos: 'GK', ovr: 76 },
+    { name: 'ハリー・サウター', pos: 'DF', ovr: 79 }, { name: 'アレッサンドロ・チルカーティ', pos: 'DF', ovr: 79 }, { name: 'ジョーダン・ボス', pos: 'DF', ovr: 78 }, { name: 'キャメロン・バージェス', pos: 'DF', ovr: 77 }, { name: 'カイ・ロールズ', pos: 'DF', ovr: 76 },
+    { name: 'ジャクソン・アーバイン', pos: 'MF', ovr: 80 }, { name: 'ライリー・マグリー', pos: 'MF', ovr: 78 }, { name: 'エイデン・オニール', pos: 'MF', ovr: 77 }, { name: 'コナー・メトカーフ', pos: 'MF', ovr: 77 },
+    { name: 'ネストリー・イランクンダ', pos: 'FW', ovr: 78 }, { name: 'マーティン・ボイル', pos: 'FW', ovr: 77 }, { name: 'クシニ・イェンギ', pos: 'FW', ovr: 76 }
+  ] },
+  { name: 'アメリカ', flag: '🇺🇸', ovr: 85, squad: [
+    { name: 'マット・ターナー', pos: 'GK', ovr: 80 }, { name: 'マット・フリーズ', pos: 'GK', ovr: 78 },
+    { name: 'アントニー・ロビンソン', pos: 'DF', ovr: 84 }, { name: 'クリス・リチャーズ', pos: 'DF', ovr: 82 }, { name: 'セルジーニョ・デスト', pos: 'DF', ovr: 81 }, { name: 'ティム・リーム', pos: 'DF', ovr: 79 },
+    { name: 'ウェストン・マッケニー', pos: 'MF', ovr: 83 }, { name: 'タイラー・アダムス', pos: 'MF', ovr: 82 }, { name: 'マリク・ティルマン', pos: 'MF', ovr: 82 }, { name: 'ユヌス・ムサ', pos: 'MF', ovr: 80 }, { name: 'ブレンダン・アーロンソン', pos: 'MF', ovr: 79 },
+    { name: 'クリスティアン・プリシッチ', pos: 'FW', ovr: 87 }, { name: 'フォラリン・バログン', pos: 'FW', ovr: 82 }, { name: 'ティモシー・ウェア', pos: 'FW', ovr: 81 }
+  ] },
+  { name: 'ブラジル', flag: '🇧🇷', ovr: 91, squad: [
+    { name: 'アリソン', pos: 'GK', ovr: 90 }, { name: 'エデルソン', pos: 'GK', ovr: 87 },
+    { name: 'マルキーニョス', pos: 'DF', ovr: 88 }, { name: 'ガブリエウ', pos: 'DF', ovr: 88 }, { name: 'エデル・ミリトン', pos: 'DF', ovr: 87 }, { name: 'ウェスレイ', pos: 'DF', ovr: 82 }, { name: 'ドウグラス・サントス', pos: 'DF', ovr: 81 },
+    { name: 'ブルーノ・ギマランイス', pos: 'MF', ovr: 87 }, { name: 'カゼミーロ', pos: 'MF', ovr: 85 }, { name: 'ルーカス・パケタ', pos: 'MF', ovr: 83 },
+    { name: 'ヴィニシウス', pos: 'FW', ovr: 92 }, { name: 'ラフィーニャ', pos: 'FW', ovr: 91 }, { name: 'ロドリゴ', pos: 'FW', ovr: 88 }, { name: 'エステヴァン', pos: 'FW', ovr: 85 }, { name: 'マテウス・クーニャ', pos: 'FW', ovr: 85 }
+  ] },
+  { name: 'ドイツ', flag: '🇩🇪', ovr: 90, squad: [
+    { name: 'オリヴァー・バウマン', pos: 'GK', ovr: 84 }, { name: 'アレクサンダー・ニューベル', pos: 'GK', ovr: 82 },
+    { name: 'ヨシュア・キミッヒ', pos: 'DF', ovr: 88 }, { name: 'アントニオ・リュディガー', pos: 'DF', ovr: 87 }, { name: 'ヨナタン・ター', pos: 'DF', ovr: 86 }, { name: 'ニコ・シュロッターベック', pos: 'DF', ovr: 86 }, { name: 'ダヴィド・ラウム', pos: 'DF', ovr: 82 },
+    { name: 'フロリアン・ヴィルツ', pos: 'MF', ovr: 90 }, { name: 'レオン・ゴレツカ', pos: 'MF', ovr: 85 }, { name: 'アンジェロ・シュティラー', pos: 'MF', ovr: 83 },
+    { name: 'ジャマル・ムシアラ', pos: 'FW', ovr: 91 }, { name: 'カイ・ハヴァーツ', pos: 'FW', ovr: 86 }, { name: 'レロイ・サネ', pos: 'FW', ovr: 85 }, { name: 'セルジュ・ニャブリ', pos: 'FW', ovr: 84 }, { name: 'ニック・ウォルトゥマーデ', pos: 'FW', ovr: 83 }
+  ] },
+  { name: 'スペイン', flag: '🇪🇸', ovr: 92, squad: [
+    { name: 'ウナイ・シモン', pos: 'GK', ovr: 87 }, { name: 'ダビド・ラヤ', pos: 'GK', ovr: 87 },
+    { name: 'パウ・クバルシ', pos: 'DF', ovr: 86 }, { name: 'マルク・ククレジャ', pos: 'DF', ovr: 85 }, { name: 'ディーン・ハイセン', pos: 'DF', ovr: 85 }, { name: 'アイメリク・ラポルテ', pos: 'DF', ovr: 84 }, { name: 'ペドロ・ポロ', pos: 'DF', ovr: 83 },
+    { name: 'ロドリ', pos: 'MF', ovr: 91 }, { name: 'ペドリ', pos: 'MF', ovr: 89 }, { name: 'マルティン・スビメンディ', pos: 'MF', ovr: 86 }, { name: 'ファビアン・ルイス', pos: 'MF', ovr: 86 },
+    { name: 'ラミン・ヤマル', pos: 'FW', ovr: 94 }, { name: 'ニコ・ウィリアムズ', pos: 'FW', ovr: 88 }, { name: 'ダニ・オルモ', pos: 'FW', ovr: 86 }, { name: 'ミケル・オヤルサバル', pos: 'FW', ovr: 85 }
+  ] }
+];
+const NT_WINDOWS = [8, 16, 24, 32];
+
 const STAFF_POOL = [
   { name: '鬼木達', role: 'head', from: '前・鹿島アントラーズ監督', rating: 5, fee: 1.2 },
   { name: '大岩剛', role: 'head', from: '前・U-23日本代表監督', rating: 5, fee: 1.1 },
@@ -5753,6 +5855,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
               state.funds = Number((state.funds + 1.0).toFixed(2));
               state.fanSupport = Math.min(100, state.fanSupport + 6);
               state.news.unshift(`🇯🇵 ${mgr}監督が日本代表監督に就任（${uc.short}との兼任）！報酬¥1億`);
+              state.news.unshift(`🇯🇵 「日本代表」タブが追加されました。代表ウィークには親善試合を指揮できます`);
               saveGame(false); renderAll();
               showToast('日本代表監督に就任しました！', 'emerald');
             }
@@ -7480,7 +7583,181 @@ function renderAll() {
   renderClubTab(uc);
   renderTransferTab(uc);
   renderTableTab();
+  const ntBtn = document.getElementById('tab-btn-nt');
+  if (ntBtn) ntBtn.classList.toggle('hidden', !state.ntManager);
+  if (state.ntManager) renderNtTab(uc);
 }
+function ntSeasonData() {
+  const key = state.seasonCount || 1;
+  if (!state.ntData || state.ntData.key !== key) state.ntData = { key, played: [], results: [] };
+  return state.ntData;
+}
+function buildNtSquad(uc) {
+  const byName = new Map();
+  JAPAN_NT_SQUAD.forEach(d => byName.set(d.name, { ...d, fromUserClub: false }));
+  uc.players.forEach(p => {
+    if (FOREIGN_NATIONALS[p.name]) return;
+    if ((p.ovr || 0) < 76) return;
+    byName.set(p.name, { name: p.name, pos: p.pos, club: uc.short, age: p.age, ovr: p.ovr, fromUserClub: true, uid: p.uid });
+  });
+  return [...byName.values()];
+}
+function pickNtXI(pool) {
+  const by = pos => pool.filter(p => p.pos === pos).sort((a, b) => b.ovr - a.ovr);
+  return { GK: by('GK').slice(0, 1), DF: by('DF').slice(0, 4), MF: by('MF').slice(0, 5), FW: by('FW').slice(0, 1) };
+}
+function ntXiList(xi) { return [...xi.GK, ...xi.DF, ...xi.MF, ...xi.FW]; }
+function ntOpponentFor(windowIdx) {
+  return NT_OPPONENTS[(((state.seasonCount || 1) * 2) + windowIdx) % NT_OPPONENTS.length];
+}
+function ntCurrentWindow() {
+  const data = ntSeasonData();
+  for (let i = 0; i < NT_WINDOWS.length; i++) {
+    if (state.round > NT_WINDOWS[i] && !data.played.includes(i)) return i;
+  }
+  return -1;
+}
+function ntPoisson(lambda) {
+  const L = Math.exp(-lambda);
+  let k = 0;
+  let p = 1;
+  do { k++; p *= Math.random(); } while (p > L);
+  return k - 1;
+}
+function ntPickScorer(starters) {
+  const weights = starters.map(p => p.ovr * (p.pos === 'FW' ? 3 : p.pos === 'MF' ? 1.8 : p.pos === 'DF' ? 0.35 : 0.05));
+  let total = weights.reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < starters.length; i++) { r -= weights[i]; if (r <= 0) return starters[i]; }
+  return starters[starters.length - 1];
+}
+function renderNtTab(uc) {
+  const staffEl = document.getElementById('nt-staff');
+  if (!staffEl) return;
+  const data = ntSeasonData();
+  staffEl.innerHTML = `
+    <div class="p-3 rounded-xl bg-sky-500/15 border border-sky-400/40">
+      <div class="text-[10px] font-black text-sky-300">監督（兼任）</div>
+      <div class="text-sm font-black text-white mt-0.5">${state.managerName || '監督'}</div>
+    </div>` + NT_STAFF.map(st => `
+    <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
+      <div class="text-[10px] font-black text-slate-400">${st.role}</div>
+      <div class="text-sm font-black text-white mt-0.5">${st.name}</div>
+    </div>`).join('');
+
+  const pool = buildNtSquad(uc);
+  const xi = pickNtXI(pool);
+  const starterNames = new Set(ntXiList(xi).map(p => p.name));
+  const squadEl = document.getElementById('nt-squad');
+  squadEl.innerHTML = ['GK', 'DF', 'MF', 'FW'].map(pos => `
+    <div>
+      <div class="text-[11px] font-black text-slate-400 mb-1.5">${pos}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+        ${pool.filter(p => p.pos === pos).sort((a, b) => b.ovr - a.ovr).map(p => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border ${starterNames.has(p.name) ? 'border-sky-400/60' : 'border-slate-800'} text-xs">
+          <div class="min-w-0">
+            <span class="font-bold text-white">${p.name}</span>
+            ${starterNames.has(p.name) ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/30 text-sky-200 text-[9px] font-black ml-1">スタメン</span>' : ''}
+            ${p.fromUserClub ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200 text-[9px] font-black ml-1">自クラブ</span>' : ''}
+            <div class="text-[10px] text-slate-500 truncate">${p.club}・${p.age}歳</div>
+          </div>
+          <span class="font-black text-sky-300 shrink-0">OVR ${p.ovr}</span>
+        </div>`).join('')}
+      </div>
+    </div>`).join('');
+
+  const matchEl = document.getElementById('nt-match');
+  const w = ntCurrentWindow();
+  const xiRow = (p, sub) => `<div class="flex items-center justify-between text-xs py-1 border-b border-slate-800/60"><span><span class="px-1 rounded pos-${p.pos} mr-1">${p.pos}</span><span class="font-bold text-white">${p.name}</span>${sub ? `<span class="text-slate-500 text-[10px] ml-1">${sub}</span>` : ''}</span><span class="font-black text-sky-300">${p.ovr}</span></div>`;
+  if (w >= 0) {
+    const opp = ntOpponentFor(w);
+    const oxi = pickNtXI(opp.squad);
+    matchEl.innerHTML = `
+      <div class="p-4 rounded-xl bg-slate-950/70 border border-sky-800">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="text-sm font-black text-white">🇯🇵 日本 vs ${opp.flag} ${opp.name}</div>
+          <span class="text-[11px] font-bold text-slate-400">第${NT_WINDOWS[w]}節後の代表ウィーク／チームOVR 日本 ${Math.round(ntXiList(xi).reduce((a, p) => a + p.ovr, 0) / 11)} vs ${opp.name} ${opp.ovr}</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div><div class="text-[11px] font-black text-sky-300 mb-1">🇯🇵 日本 スタメン（4-2-3-1）</div>${ntXiList(xi).map(p => xiRow(p, p.fromUserClub ? '自クラブ' : p.club)).join('')}</div>
+          <div><div class="text-[11px] font-black text-rose-300 mb-1">${opp.flag} ${opp.name} スタメン（4-2-3-1）</div>${ntXiList(oxi).map(p => xiRow(p, '')).join('')}</div>
+        </div>
+        <button id="btn-nt-play" class="mt-4 w-full py-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:brightness-110 text-white font-black text-sm transition">🇯🇵 親善試合を行う</button>
+      </div>`;
+    const pb = document.getElementById('btn-nt-play');
+    if (pb) pb.addEventListener('click', playNtMatch);
+  } else {
+    const nextIdx = NT_WINDOWS.findIndex((_, i) => !data.played.includes(i));
+    if (nextIdx >= 0 && state.round <= 38) {
+      const opp = ntOpponentFor(nextIdx);
+      matchEl.innerHTML = `<div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 text-sm text-slate-300">次回の代表戦は <span class="font-black text-white">第${NT_WINDOWS[nextIdx]}節の後</span>、${opp.flag} ${opp.name} との親善試合です。</div>`;
+    } else {
+      matchEl.innerHTML = `<div class="p-4 rounded-xl bg-slate-950/70 border border-slate-800 text-sm text-slate-300">今シーズンの代表活動は終了しました。</div>`;
+    }
+  }
+
+  const resEl = document.getElementById('nt-results');
+  resEl.innerHTML = data.results.length
+    ? data.results.slice().reverse().map(r => `
+      <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800">
+        <span class="font-black text-white">🇯🇵 日本 ${r.jf} - ${r.of} ${r.opp} ${r.flag}</span>
+        <span class="ml-2 text-[11px] font-black ${r.outcome === 'win' ? 'text-emerald-300' : r.outcome === 'draw' ? 'text-slate-300' : 'text-rose-300'}">${r.outcome === 'win' ? '勝利' : r.outcome === 'draw' ? '引分' : '敗戦'}</span>
+        <div class="text-[11px] text-slate-400 mt-1">得点：${r.jSc.length ? r.jSc.map(x => `${x.name} ${x.min}分`).join('、') : 'なし'}${r.oSc.length ? `／相手：${r.oSc.map(x => `${x.name} ${x.min}分`).join('、')}` : ''}</div>
+      </div>`).join('')
+    : '<div class="text-xs text-slate-500">まだ試合がありません。</div>';
+}
+function playNtMatch() {
+  const uc = state.clubs[state.userClubId];
+  const data = ntSeasonData();
+  const w = ntCurrentWindow();
+  if (w < 0) return;
+  const opp = ntOpponentFor(w);
+  const pool = buildNtSquad(uc);
+  const xi = pickNtXI(pool);
+  const starters = ntXiList(xi);
+  const oxi = pickNtXI(opp.squad);
+  const oStarters = ntXiList(oxi);
+  const avg = arr => arr.reduce((a, p) => a + p.ovr, 0) / Math.max(1, arr.length);
+  const jAtk = avg([...xi.MF, ...xi.FW]);
+  const jDef = avg([...xi.GK, ...xi.DF]);
+  const oAtk = avg([...oxi.MF, ...oxi.FW]);
+  const oDef = avg([...oxi.GK, ...oxi.DF]);
+  const jg = ntPoisson(Math.min(3.6, Math.max(0.2, 1.3 + (jAtk - oDef) * 0.11)));
+  const og = ntPoisson(Math.min(3.6, Math.max(0.15, 1.25 + (oAtk - jDef) * 0.11)));
+  const mkScorers = (list, n) => {
+    const evs = [];
+    for (let i = 0; i < n; i++) { const p = ntPickScorer(list); evs.push({ name: p.name, min: 1 + Math.floor(Math.random() * 90) }); }
+    return evs.sort((a, b) => a.min - b.min);
+  };
+  const jSc = mkScorers(starters, jg);
+  const oSc = mkScorers(oStarters, og);
+  starters.filter(p => p.fromUserClub).forEach(sp => {
+    const p = uc.players.find(x => x.uid === sp.uid);
+    if (p) { p.fatigue = Math.min(100, (p.fatigue || 0) + 6); p.morale = Math.min(100, (p.morale ?? 80) + 3); }
+  });
+  const outcome = jg > og ? 'win' : jg === og ? 'draw' : 'loss';
+  if (outcome === 'win') state.fanSupport = Math.min(100, state.fanSupport + 3);
+  if (outcome === 'draw') state.fanSupport = Math.min(100, state.fanSupport + 1);
+  data.played.push(w);
+  data.results.push({ window: w, opp: opp.name, flag: opp.flag, jf: jg, of: og, jSc, oSc, outcome });
+  state.news.unshift(`🇯🇵 親善試合：日本 ${jg} - ${og} ${opp.name}（${outcome === 'win' ? '勝利！' : outcome === 'draw' ? '引き分け' : '敗戦'}）`);
+  saveGame(false);
+  renderAll();
+  showEventCinema({
+    theme: 'national',
+    badge: 'INTERNATIONAL FRIENDLY｜国際親善試合',
+    stamp: outcome === 'win' ? '勝利' : outcome === 'draw' ? '引分' : '敗戦',
+    visualHTML: '🇯🇵',
+    subtitle: `日本代表 vs ${opp.name}代表`,
+    title: `日本 ${jg} - ${og} ${opp.name}`,
+    dialogue: jSc.length || oSc.length
+      ? `得点経過――${[...jSc.map(x => ({ ...x, team: '日本' })), ...oSc.map(x => ({ ...x, team: opp.name }))].sort((a, b) => a.min - b.min).map(x => `${x.min}分 ${x.team}：${x.name}`).join('／')}`
+      : '両チームとも決め手を欠き、スコアレスで終わった。',
+    chips: [`日本 得点：${jSc.length ? jSc.map(x => x.name).join('、') : 'なし'}`, `${opp.name} 得点：${oSc.length ? oSc.map(x => x.name).join('、') : 'なし'}`, outcome === 'win' ? '支持率 +3' : outcome === 'draw' ? '支持率 +1' : ''],
+    actions: [{ label: '結果を確認する', primary: true }]
+  });
+}
+
 
 function renderHomeTab(uc, rank) {
   const fix = getNextUserFixture();

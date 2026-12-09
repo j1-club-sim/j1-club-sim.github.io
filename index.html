@@ -1334,6 +1334,7 @@
               <p class="text-xs text-slate-400">指定選手の能力を強化します。若手（23歳以下）は成長ボーナスがつきます。特訓は1節に1人1回までで、疲労が+10たまります。</p>
             </div>
           </div>
+          <div id="bulk-train-area" class="mb-3"></div>
           <div id="training-player-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[480px] overflow-y-auto scrollbar-thin pr-1"></div>
         </div>
       </section>
@@ -7620,6 +7621,44 @@ function renderTrainingTab(uc) {
     playSound('click'); renderTrainingTab(uc);
     showToast('チーム練習方針を変更しました', 'emerald');
   }));
+
+  const bulkEl = document.getElementById('bulk-train-area');
+  if (bulkEl) {
+    const stampB = (state.seasonCount || 1) * 1000 + (state.round || 1);
+    const targets = uc.players.filter(p => p.age <= 23 && p.trainStamp !== stampB);
+    const cost = Number((targets.length * 0.3).toFixed(2));
+    bulkEl.innerHTML = targets.length
+      ? `<button id="btn-bulk-train" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white font-black text-sm transition">🌱 若手一括特訓（23歳以下 ${targets.length}名／合計 ¥${cost.toFixed(2)}億）</button>
+         <p class="text-[11px] text-slate-400 mt-1.5">今節まだ特訓していない若手全員に、個別特訓と同じ効果（主能力アップ／OVR+1※潜在能力まで／疲労+10）が入ります。</p>`
+      : `<div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-400">今節の若手特訓は全員分が終わっています（次の節でまた一括特訓できます）。</div>`;
+    const bb = document.getElementById('btn-bulk-train');
+    if (bb) bb.addEventListener('click', () => {
+      const stamp = (state.seasonCount || 1) * 1000 + (state.round || 1);
+      const ts = uc.players.filter(p => p.age <= 23 && p.trainStamp !== stamp);
+      if (!ts.length) return;
+      const total = Number((ts.length * 0.3).toFixed(2));
+      if (state.funds < total) return showToast(`資金が不足しています（若手一括特訓には ¥${total.toFixed(2)}億 必要）`, 'rose');
+      state.funds = Number((state.funds - total).toFixed(2));
+      let grew = 0;
+      ts.forEach(p => {
+        p.trainStamp = stamp;
+        const gain = 2 + (staffRating('head') >= 4 ? 1 : 0);
+        if (p.pos === 'FW') p.atk = Math.min(97, p.atk + gain);
+        else if (p.pos === 'MF') p.pas = Math.min(97, p.pas + gain);
+        else p.def = Math.min(97, p.def + gain);
+        p.phy = Math.min(97, p.phy + 1);
+        const before = p.ovr;
+        p.ovr = Math.min(ensurePotential(p), p.ovr + 1);
+        if (p.ovr > before) grew++;
+        p.fatigue = Math.min(95, (p.fatigue || 0) + 10);
+      });
+      state.news.unshift(`🌱 若手一括特訓を実施！${ts.length}名が汗を流し、${grew}名がOVRアップ`);
+      playSound('click');
+      showToast(`若手${ts.length}名を一括特訓！（¥${total.toFixed(2)}億／OVRアップ ${grew}名）`, 'emerald');
+      saveGame(false);
+      renderAll();
+    });
+  }
 
   const pEl = document.getElementById('training-player-list');
   const trainStampNow = (state.seasonCount || 1) * 1000 + (state.round || 1);

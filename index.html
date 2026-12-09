@@ -4275,6 +4275,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'awaken',
       badge: 'BREAKTHROUGH｜選手覚醒イベント',
+      image: 'assets/ev_awaken.webp',
       stamp: '覚醒の兆し!!',
       visualHTML: `<div class="text-center"><div class="text-2xl">⚡</div><div class="text-[10px] font-black text-yellow-300">#${p.no}</div></div>`,
       subtitle: `${uc.name} ${p.pos}｜${p.age}歳の逸材`,
@@ -4807,6 +4808,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'alert',
       badge: 'CONDITION｜コンディション＆スランプ相談',
+      image: 'assets/ev_slump.webp',
       stamp: '要ケア',
       visualHTML: '🩹',
       subtitle: `${uc.name} ${p.pos} #${p.no}｜疲労 ${p.fatigue}%`,
@@ -5203,6 +5205,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'national',
       badge: 'HOMESICK｜家族と離れた生活',
+      image: 'assets/ev_homesick.webp',
       stamp: '異国の地で',
       visualHTML: '✈️',
       subtitle: `${uc.name} ${p.role || p.pos}｜${p.age}歳`,
@@ -5228,6 +5231,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'alert',
       badge: 'FRICTION｜チーム内のいざこざ',
+      image: 'assets/ev_friction.webp',
       stamp: '練習中に…',
       visualHTML: '💢',
       subtitle: `${uc.name} 練習場`,
@@ -5414,6 +5418,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'press',
       badge: 'LEAK｜内部情報のリーク',
+      image: 'assets/ev_leak.webp',
       stamp: '漏らしたのは誰だ',
       visualHTML: '📰',
       subtitle: `${uc.name} ${culprit.role || culprit.pos}｜${culprit.age}歳`,
@@ -5433,6 +5438,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'camp',
       badge: 'CAPTAIN｜主将の進言',
+      image: 'assets/ev_captain.webp',
       stamp: 'ロッカーの声',
       visualHTML: '🗣️',
       subtitle: `${uc.name} ${cap.role || cap.pos}｜${cap.age}歳`,

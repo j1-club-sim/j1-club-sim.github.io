@@ -2004,6 +2004,17 @@ function calcMarketPrice(ovr, age) {
   return Number(Math.max(0.1, base * ageMult).toFixed(2));
 }
 
+// Every player has a potential ceiling. Growth of any kind stops there,
+// which keeps the league's numbers realistic over long saves: regulars
+// plateau in the 70s-80s and only genuine talents reach the high 80s.
+function derivePotential(p) {
+  const head = p.age <= 19 ? 12 : p.age <= 21 ? 9 : p.age <= 23 ? 6 : p.age <= 25 ? 4 : p.age <= 27 ? 2 : p.age <= 29 ? 1 : 0;
+  return Math.min(96, (p.ovr || 70) + head);
+}
+function ensurePotential(p) {
+  if (p.potential == null) p.potential = derivePotential(p);
+  return p.potential;
+}
 function buildPlayerRatings(club, p, idx) {
   // Decouple individual skill from temporary table swings: J1 base 68 + modest club strength (0..4)
   const clubTier = Math.round((club.r18.pts / 41) * 4);
@@ -3385,6 +3396,7 @@ function makeYouthPlayer(name, pos, age, ovr, opts = {}) {
     fatigue: 0, morale: 85, goals: 0, assists: 0, officialGoals: 0, officialAssists: 0,
     price: calcMarketPrice(ovr, age), wage: 0.006,
     starter: false, isType2: false, isLegendYouth: !!opts.legend,
+    potential: opts.legend ? Math.min(95, ovr + 12 + Math.floor(Math.random() * 7)) : Math.min(94, ovr + 8 + Math.floor(Math.random() * 9)),
     roles, role: roles[0]
   };
 }
@@ -3836,7 +3848,8 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
           label: '居残り個別特訓で一気に限界突破（OVR+3 / 疲労+12）',
           primary: true,
           onClick: () => {
-            p.ovr = Math.min(96, p.ovr + 3);
+            p.potential = Math.min(96, ensurePotential(p) + 2);
+            p.ovr = Math.min(p.potential, p.ovr + 3);
             p.atk = Math.min(97, p.atk + (p.pos === 'GK' ? 1 : 3));
             p.def = Math.min(97, p.def + 2);
             p.pas = Math.min(97, p.pas + 3);
@@ -4174,7 +4187,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     const actions = top.map(({ pl, club }) => {
       const fee = Number(pl.price.toFixed(2));
       return {
-        label: `${pl.name}（${club.short} / OVR ${pl.ovr}）を ¥${fee}億 で獲得する`,
+        label: `${pl.name}（${club.short}／${pl.age}歳／OVR ${pl.ovr}）を ¥${fee}億 で獲得する`,
         primary: false,
         onClick: () => {
           if (state.funds < fee) return showToast('移籍金が不足しています', 'rose');
@@ -4191,7 +4204,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       subtitle: `チーム編成担当からの推薦リスト`,
       title: `編成担当「${weak.g}の補強をお願いします」`,
       dialogue: `「監督、編成担当です。現在のスカッドを分析したところ、補強が必要なのは【${weak.g}】です。${reason}（先発平均OVR ${weak.avg.toFixed(1)}／在籍${weak.depth}名）。今の戦力を上回る推薦選手を${top.length}名リストアップしました。チームの底上げに、ぜひ獲得をお願いします。」`,
-      chips: [`弱点ポジション ${weak.g}`, `先発平均OVR ${weak.avg.toFixed(1)}`, ...top.map(({ pl, club }) => `${pl.name}（${club.short}）`)],
+      chips: [`弱点ポジション ${weak.g}`, `先発平均OVR ${weak.avg.toFixed(1)}`, ...top.map(({ pl, club }) => `${pl.name}（${club.short}／${pl.age}歳／OVR ${pl.ovr}）`)],
       actions
     });
     return true;
@@ -4329,7 +4342,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
           label: '胸を張って送り出す！',
           primary: true,
           onClick: () => {
-            p.ovr = Math.min(96, p.ovr + 1);
+            p.ovr = Math.min(ensurePotential(p), p.ovr + 1);
             p.pas = Math.min(97, p.pas + 1);
             p.morale = 100;
             state.fanSupport = Math.min(100, state.fanSupport + 4);
@@ -4403,7 +4416,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
             if (state.funds < 0.5) return showToast('資金不足のため見送りとなりました', 'rose');
             state.funds = Number((state.funds - 0.5).toFixed(2));
             p.morale = 100;
-            p.ovr = Math.min(96, p.ovr + 1);
+            p.ovr = Math.min(ensurePotential(p), p.ovr + 1);
             state.news.unshift(`✍️ ${p.name}と新条件で合意！モチベーション最高潮でOVR ${p.ovr}`);
             saveGame(false); renderAll();
             showToast(`${p.name}と契約更新！ OVR ${p.ovr}`, 'emerald');
@@ -6388,7 +6401,7 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
       if (p.promisedStart) {
         p.promisedStart = false;
         p.morale = 100;
-        p.ovr = Math.min(96, p.ovr + 1);
+        p.ovr = Math.min(ensurePotential(p), p.ovr + 1);
         keptPromisePlayer = p;
         state.news.unshift(`🤝 約束達成！${p.name}が起用に応え士気MAX＆OVR ${p.ovr}へ成長`);
       } else {
@@ -6423,12 +6436,12 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
         injuryReports.push(p);
       }
     }
-    const growProb = (p.age <= 24 ? 0.30 : p.age <= 30 ? 0.14 : 0.05) * groundMult;
+    const growProb = (p.age <= 24 ? 0.06 : p.age <= 30 ? 0.03 : 0.01) * groundMult;
     if (plan.stat !== 'rec' && Math.random() < growProb) {
       if (plan.stat === 'atk' && p.pos !== 'GK') p.atk = Math.min(96, p.atk + 1);
       if (plan.stat === 'def') p.def = Math.min(96, p.def + 1);
       if (plan.stat === 'phy') p.phy = Math.min(96, p.phy + 1);
-      p.ovr = Math.min(95, p.ovr + 1);
+      if (p.ovr < ensurePotential(p)) p.ovr += 1;
     }
   });
 
@@ -6475,7 +6488,8 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
         if (ef.abroadPlayerUid) {
           const pl = uc.players.find(x => x.uid === ef.abroadPlayerUid);
           if (pl) {
-            pl.ovr = Math.min(96, pl.ovr + 3);
+            pl.potential = Math.min(96, ensurePotential(pl) + 2);
+            pl.ovr = Math.min(pl.potential, pl.ovr + 3);
             pl.atk = Math.min(97, pl.atk + 3);
             pl.pas = Math.min(97, pl.pas + 3);
             pl.morale = 100;
@@ -7566,7 +7580,7 @@ function renderTrainingTab(uc) {
       p.def = Math.min(97, p.def + g);
       p.pas = Math.min(97, p.pas + g);
       p.phy = Math.min(97, p.phy + g);
-      p.ovr = Math.min(96, p.ovr + g);
+      p.ovr = Math.min(ensurePotential(p), p.ovr + g);
       p.fatigue = Math.max(0, p.fatigue + camp.fatigue);
       p.morale = Math.min(100, (p.morale ?? 80) + camp.morale);
     });
@@ -7631,7 +7645,7 @@ function renderTrainingTab(uc) {
     else if (p.pos === 'MF') p.pas = Math.min(97, p.pas + gain);
     else p.def = Math.min(97, p.def + gain);
     p.phy = Math.min(97, p.phy + 1);
-    p.ovr = Math.min(96, p.ovr + 1);
+    p.ovr = Math.min(ensurePotential(p), p.ovr + 1);
     p.fatigue = Math.min(95, (p.fatigue || 0) + 10);
     playSound('click');
     showToast(`${p.name}が特訓で成長！（OVR ${p.ovr}）`, 'emerald');
@@ -9001,7 +9015,8 @@ window.addEventListener('DOMContentLoaded', () => {
       state.loanedOut.forEach(lo => {
         const p = lo.player;
         p.age++;
-        const grow = p.age <= 25 ? 2 : 1;
+        ensurePotential(p);
+        const grow = p.ovr < p.potential ? 1 : 0;
         p.ovr = Math.min(96, p.ovr + grow);
         ['atk', 'def', 'pas', 'phy'].forEach(k => { p[k] = Math.min(97, (p[k] || p.ovr) + grow); });
         p.price = calcMarketPrice(p.ovr, p.age);
@@ -9019,14 +9034,16 @@ window.addEventListener('DOMContentLoaded', () => {
         p.assists = 0;
         p.fatigue = 5;
         p.benchStreak = 0;
-        if (p.reborn && p.potential && p.age <= 24 && p.ovr < p.potential) {
+        ensurePotential(p);
+        if (p.reborn && p.age <= 24 && p.ovr < p.potential) {
           p.ovr = Math.min(p.potential, p.ovr + 2);
-        } else if (p.age <= 23) {
-          p.ovr = Math.min(95, p.ovr + (Math.random() < 0.65 ? 2 : 1));
-        } else if (p.age <= 27 && Math.random() < 0.35) {
-          p.ovr = Math.min(95, p.ovr + 1);
-        } else if (p.age >= 35 && Math.random() < 0.45) {
-          p.ovr = Math.max(65, p.ovr - 1);
+        } else if (p.ovr < p.potential) {
+          const gp = p.age <= 20 ? 0.50 : p.age <= 22 ? 0.42 : p.age <= 24 ? 0.32 : p.age <= 26 ? 0.18 : p.age <= 28 ? 0.08 : 0;
+          if (gp > 0 && Math.random() < gp) p.ovr += 1;
+        }
+        if (p.age >= 32) {
+          const dp = p.age >= 36 ? 0.55 : p.age >= 34 ? 0.40 : 0.25;
+          if (Math.random() < dp) p.ovr = Math.max(58, p.ovr - 1);
         }
       });
       // Natural retirement: veterans hang up their boots. The notable ones
@@ -9067,8 +9084,10 @@ window.addEventListener('DOMContentLoaded', () => {
       const graduated = [];
       state.youthTeam = state.youthTeam.filter(yp => {
         yp.age++;
-        const grow = ((yp.isLegendYouth || yp.reborn) ? 3 : 2) + (staffRating('dev') >= 4 ? 1 : 0);
-        yp.ovr = Math.min(yp.reborn && yp.potential ? yp.potential : 92, yp.ovr + grow);
+        let grow = ((yp.isLegendYouth || yp.reborn) ? 2 : 1) + (staffRating('dev') >= 4 ? 1 : 0);
+        if (!yp.isLegendYouth && !yp.reborn && Math.random() < 0.3) grow += 1;
+        ensurePotential(yp);
+        yp.ovr = Math.min(yp.potential, yp.ovr + grow);
         ['atk', 'def', 'pas', 'phy'].forEach(k => { yp[k] = Math.min(95, (yp[k] || yp.ovr) + grow); });
         yp.price = calcMarketPrice(yp.ovr, yp.age);
         if (yp.age >= 19) { graduated.push(yp); return false; }

@@ -962,6 +962,10 @@
               <div class="text-[9px] sm:text-[10px] text-slate-400 font-semibold leading-none">戦力</div>
               <div id="hdr-ovr" class="text-xs sm:text-sm font-black text-sky-400 mt-0.5">OVR 75</div>
             </div>
+            <div class="px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-700/80 text-right">
+              <div class="text-[9px] sm:text-[10px] text-slate-400 font-semibold leading-none">登録選手</div>
+              <div id="hdr-squad" class="text-xs sm:text-sm font-black text-slate-200 mt-0.5">-名</div>
+            </div>
           </div>
           <div class="flex items-center gap-1.5">
             <button id="btn-mute" title="音楽・効果音オン/オフ" class="p-1.5 sm:p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs sm:text-sm transition">🔊</button>
@@ -1286,7 +1290,7 @@
 
           <div class="lg:col-span-2 glass-card rounded-2xl p-5">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h2 class="text-base font-extrabold text-white">スタメン11名 ＆ ベンチ（クリックで2名を入替）</h2>
+              <h2 class="text-base font-extrabold text-white">登録選手 <span id="sq-total-count" class="text-sky-300">-</span>名｜スタメン ＆ ベンチ（クリックで2名を入替）</h2>
               <span id="swap-hint" class="text-xs text-amber-300 font-semibold">入れ替えたい選手を2人選択してください</span>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1295,7 +1299,7 @@
                 <div id="squad-starters" class="space-y-1.5"></div>
               </div>
               <div>
-                <div class="text-xs font-bold text-slate-400 mb-2">ベンチ・控え</div>
+                <div class="text-xs font-bold text-slate-400 mb-2">ベンチ・控え（<span id="sq-bench-count">-</span>名）</div>
                 <div id="squad-bench" class="space-y-1.5 max-h-[520px] overflow-y-auto scrollbar-thin pr-1"></div>
               </div>
             </div>
@@ -1407,7 +1411,7 @@
 
         <div class="glass-card rounded-2xl p-5">
           <h2 class="text-base font-extrabold text-white mb-2">自クラブ選手放出（移籍金獲得）</h2>
-          <p class="text-xs text-slate-400 mb-3">登録選手が13名以上いる場合、控え選手を他クラブへ売却できます。</p>
+          <p class="text-xs text-slate-400 mb-3">現在の登録選手は <span id="sell-count" class="text-slate-100 font-black">-</span> 名です。登録選手が13名以上いる場合、控え選手を他クラブへ売却できます。</p>
           <div class="flex items-center gap-2 mb-3">
             <label class="text-[11px] font-bold text-slate-400">並び替え</label>
             <select id="sell-sort" class="bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 px-2 py-1.5">
@@ -3670,7 +3674,7 @@ function startCWC() {
                 actions: [{
                   label: isFinal ? '世界一だ！' : '決勝へ！',
                   primary: true,
-                  onClick: isFinal ? undefined : () => playStage('決勝', '欧州王者 マドリード・ロイヤル', 96, 10, true)
+                  onClick: isFinal ? undefined : () => playStage('決勝', '欧州王者 ' + ['レアル・マドリード', 'FCバルセロナ', 'マンチェスター・シティ', 'バイエルン・ミュンヘン', 'パリ・サンジェルマン'][Math.floor(Math.random() * 5)], 96, 10, true)
                 }]
               });
             } else {
@@ -3693,7 +3697,7 @@ function startCWC() {
       ]
     });
   };
-  playStage('準決勝', '南米王者 フラメンゴ・ド・リオ', 92, 4, false);
+  playStage('準決勝', '南米王者 ' + ['フラメンゴ', 'パルメイラス', 'ボカ・ジュニアーズ', 'リーベル・プレート'][Math.floor(Math.random() * 4)], 92, 4, false);
 }
 
 function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType = null) {
@@ -5407,9 +5411,11 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
   }
 
   if (type === 'big_friendly') {
+    const BIG_A = ['レアル・マドリード', 'FCバルセロナ', 'マンチェスター・シティ', 'バイエルン・ミュンヘン', 'パリ・サンジェルマン'];
+    const BIG_B = ['リヴァプールFC', 'アーセナルFC', 'インテル・ミラノ', 'ボルシア・ドルトムント', 'チェルシーFC', 'アトレティコ・マドリード'];
     const tiers = [
-      { name: '欧州王者級 ビッグクラブ', base: 95, fee: 1.2, gate: 2.4 },
-      { name: '欧州強豪クラブ', base: 90, fee: 0.6, gate: 1.4 }
+      { name: BIG_A[Math.floor(Math.random() * BIG_A.length)], base: 95, fee: 1.2, gate: 2.4 },
+      { name: BIG_B[Math.floor(Math.random() * BIG_B.length)], base: 90, fee: 0.6, gate: 1.4 }
     ];
     const friendlyActions = tiers.filter(t => state.funds >= t.fee).map((t, i) => ({
       label: `${t.name}を招く（開催費¥${t.fee}億／入場料+¥${t.gate}億）`,
@@ -5452,7 +5458,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       visualHTML: '🤝',
       subtitle: `${uc.name} フロント`,
       title: `欧州ビッグクラブから親善試合のオファー`,
-      dialogue: `「欧州のビッグクラブが来日ツアーの対戦相手を探しています。開催費はかかりますが、満員のスタジアムと世界への発信が見込めます。どうしますか。」`,
+      dialogue: `「${tiers[0].name}と${tiers[1].name}が来日ツアーの対戦相手を探しています。開催費はかかりますが、満員のスタジアムと世界への発信が見込めます。どうしますか。」`,
       chips: [`クラブ資金 ¥${state.funds.toFixed(1)}億`],
       actions: friendlyActions
     });
@@ -6973,6 +6979,7 @@ function renderAll() {
   document.getElementById('hdr-stadium').textContent = uc.stadium;
   document.getElementById('hdr-funds').textContent = `¥${state.funds.toFixed(2)}億`;
   document.getElementById('hdr-ovr').textContent = `OVR ${str.ovr}`;
+  document.getElementById('hdr-squad').textContent = `${uc.players.length}名`;
 
   renderHomeTab(uc, rank);
   renderSquadTab(uc);
@@ -7193,6 +7200,10 @@ function renderSquadTab(uc) {
   const posOrder = { GK: 0, DF: 1, MF: 2, FW: 3 };
   const starters = uc.players.filter(p => p.starter).sort((a, b) => posOrder[a.pos] - posOrder[b.pos]);
   const bench = uc.players.filter(p => !p.starter).sort((a, b) => posOrder[a.pos] - posOrder[b.pos]);
+  const sqTotalEl = document.getElementById('sq-total-count');
+  if (sqTotalEl) sqTotalEl.textContent = uc.players.length;
+  const sqBenchEl = document.getElementById('sq-bench-count');
+  if (sqBenchEl) sqBenchEl.textContent = bench.length;
 
   const rowHTML = p => {
     const isCap = uc.captainUid === p.uid;
@@ -7652,6 +7663,8 @@ function renderTransferTab(uc) {
   }));
 
   const sellEl = document.getElementById('sell-list');
+  const sellCountEl = document.getElementById('sell-count');
+  if (sellCountEl) sellCountEl.textContent = uc.players.length;
   const sellSort = (document.getElementById('sell-sort') || {}).value || 'default';
   const sellRows = uc.players.filter(p => !p.starter).slice();
   if (sellSort === 'ageAsc') sellRows.sort((a, b) => a.age - b.age);
@@ -8653,21 +8666,34 @@ window.addEventListener('DOMContentLoaded', () => {
     const nextSeason = getNextSeasonLabel(state.season || '2026/27');
     // Loan returns: players borrowed via in-season loans go back to their clubs;
     // players loaned out for development are aged/grown here and rejoin after the loop.
+    let userLoanReturns = 0;
     Object.values(state.clubs).forEach(c => {
-      c.players.filter(p => p.loanFromClubId).slice().forEach(p => {
-        const home = state.clubs[p.loanFromClubId];
+      c.players.filter(p => p.isLoan || p.loanFromClubId).slice().forEach(p => {
+        const home = p.loanFromClubId ? state.clubs[p.loanFromClubId] : null;
         c.players.splice(c.players.indexOf(p), 1);
         p.isLoan = false;
         delete p.loanFromClubId;
         p.starter = false;
         if (home && home.id !== c.id) {
           home.players.push(p);
-          if (c.id === state.userClubId) state.news.unshift(`📄 期限付き移籍満了：${p.name}が${home.short}へ復帰`);
-        } else {
-          c.players.push(p);
+          if (c.id === state.userClubId) { userLoanReturns++; state.news.unshift(`📄 期限付き移籍満了：${p.name}が${home.short}へ復帰`); }
+        } else if (c.id === state.userClubId) {
+          // Loans taken in the opening draft have no in-game home club to
+          // return to (the home club keeps its own copy), so the player
+          // simply leaves at the end of the loan year.
+          userLoanReturns++;
+          state.news.unshift(`📄 期限付き移籍満了：${p.name}はレンタル期間満了のため退団`);
         }
       });
     });
+    if (userLoanReturns > 0) {
+      const uc0 = state.clubs[state.userClubId];
+      if (uc0.captainUid && !uc0.players.some(p => p.uid === uc0.captainUid)) {
+        const next = [...uc0.players].sort((a, b) => b.ovr - a.ovr)[0];
+        if (next) uc0.captainUid = next.uid;
+      }
+      if (uc0.players.filter(p => p.starter).length < 11) autoPickStarters(uc0.players, uc0.formation, uc0);
+    }
     // A new season starts with a clean bill of health for everyone.
     Object.values(state.clubs).forEach(c => c.players.forEach(p => { p.injured = 0; p.leave = 0; }));
     const returnedLoans = [];

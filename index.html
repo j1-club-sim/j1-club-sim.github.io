@@ -312,6 +312,7 @@
       <div id="world-cinema-teaser" class="text-lg sm:text-2xl font-black text-white tracking-wider drop-shadow-lg">その男が、日本を選んだ――</div>
       <div id="world-card" class="hidden mt-6 w-full max-w-md rounded-3xl p-[2px] rarity-ssr">
         <div class="rounded-3xl bg-slate-950/95 px-6 py-7 flex flex-col items-center">
+          <img id="world-card-image" class="hidden w-full rounded-2xl border border-amber-300/40 mb-4" style="aspect-ratio:16/9;object-fit:cover" alt="">
           <div id="world-card-emoji" class="text-6xl mb-3">🌟</div>
           <div class="text-[10px] font-black tracking-[0.35em] text-amber-300 mb-1">WELCOME TO JAPAN</div>
           <div id="world-card-name" class="world-name-shine text-3xl sm:text-4xl font-black leading-tight">名前</div>
@@ -339,6 +340,7 @@
         <span id="ev-badge" class="px-3 py-1 rounded-full text-[11px] font-black tracking-widest uppercase border bg-rose-500/20 text-rose-300 border-rose-400/50">EVENT</span>
         <span id="ev-stamp" class="hidden px-3 py-1 rounded-lg border-2 border-emerald-400 text-emerald-300 text-xs font-black tracking-wider stamp-slam">SIGNED</span>
       </div>
+      <img id="ev-image" class="hidden w-full rounded-2xl border border-slate-700 mb-4" style="aspect-ratio:16/9;object-fit:cover" alt="">
       <div class="flex items-center gap-4 mb-4">
         <div id="ev-visual" class="w-16 h-16 shrink-0 flex items-center justify-center rounded-2xl bg-slate-900/90 border border-slate-700 text-3xl">⚽</div>
         <div class="min-w-0">
@@ -355,6 +357,7 @@
   <!-- COMMERCIAL TITLE SCREEN -->
   <div id="screen-title" class="relative min-h-screen flex flex-col justify-between overflow-hidden bg-slate-950">
     <canvas id="title-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+    <img src="assets/club_title.webp" alt="" class="absolute inset-0 w-full h-full object-cover opacity-55 pointer-events-none" onerror="this.style.display='none'">
     <div class="absolute inset-0 bg-gradient-to-b from-slate-950/60 via-slate-950/35 to-slate-950/95 pointer-events-none"></div>
 
     <!-- Top Official Bar -->
@@ -1052,6 +1055,7 @@
 
       <!-- TAB: HOME -->
       <section id="tab-home" class="space-y-5">
+        <div class="relative rounded-2xl overflow-hidden border border-slate-700/50"><img src="assets/club_stadium_day.webp" alt="" class="w-full block" style="aspect-ratio:16/6;object-fit:cover" onerror="this.parentElement.style.display='none'"></div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div class="lg:col-span-2 glass-card rounded-2xl p-5 flex flex-col justify-between">
             <div>
@@ -1153,6 +1157,8 @@
 
       <!-- TAB: 2D MATCH LIVE -->
       <section id="tab-match" class="hidden space-y-4">
+        <div class="relative rounded-2xl overflow-hidden border border-slate-700/50"><img src="assets/club_stadium_night.webp" alt="" class="w-full block" style="aspect-ratio:16/6;object-fit:cover" onerror="this.parentElement.style.display='none'"></div>
+        
         <!-- PRE-MATCH LINEUP & BRIEFING PANEL -->
         <div id="prematch-panel" class="glass-card rounded-2xl p-3.5 sm:p-5 border border-amber-500/35">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
@@ -1320,6 +1326,8 @@
 
       <!-- TAB: SQUAD & TACTICS -->
       <section id="tab-squad" class="hidden space-y-5">
+        <div class="relative rounded-2xl overflow-hidden border border-slate-700/50"><img src="assets/club_locker.webp" alt="" class="w-full block" style="aspect-ratio:16/6;object-fit:cover" onerror="this.parentElement.style.display='none'"></div>
+        
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div class="glass-card rounded-2xl p-5 space-y-4">
             <h2 class="text-base font-extrabold text-white">フォーメーション・戦術設定</h2>
@@ -1368,6 +1376,8 @@
 
       <!-- TAB: TRAINING -->
       <section id="tab-training" class="hidden space-y-5">
+        <div class="relative rounded-2xl overflow-hidden border border-slate-700/50"><img src="assets/club_training.webp" alt="" class="w-full block" style="aspect-ratio:16/6;object-fit:cover" onerror="this.parentElement.style.display='none'"></div>
+        
         <div class="glass-card rounded-2xl p-5">
           <h2 class="text-base font-extrabold text-white mb-1">週次チーム練習方針</h2>
           <p class="text-xs text-slate-400 mb-4">毎節の試合後に自動適用されます。練習場・メディカル施設レベルが高いほど効果が増します。</p>
@@ -1401,6 +1411,8 @@
 
       <!-- TAB: CLUB MANAGEMENT -->
       <section id="tab-club" class="hidden space-y-5">
+        <div class="relative rounded-2xl overflow-hidden border border-slate-700/50"><img src="assets/club_office.webp" alt="" class="w-full block" style="aspect-ratio:16/6;object-fit:cover" onerror="this.parentElement.style.display='none'"></div>
+        
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div class="glass-card rounded-2xl p-5 space-y-3">
             <h2 class="text-base font-extrabold text-white">財務サマリー</h2>
@@ -1542,6 +1554,7 @@
       </section>
       <!-- TAB: NATIONAL TEAM -->
       <section id="tab-nt" class="hidden space-y-5">
+        <div class="relative rounded-2xl overflow-hidden border border-slate-700/50"><img src="assets/nt_hero.webp" alt="" class="w-full block" style="aspect-ratio:16/7;object-fit:cover" onerror="this.parentElement.style.display='none'"><div class="absolute inset-0 pointer-events-none" style="background:linear-gradient(90deg, rgba(2,6,23,.80), rgba(2,6,23,.18) 62%, transparent)"></div><div class="absolute left-4 bottom-3 pointer-events-none"><div class="text-lg sm:text-2xl font-black text-white" style="text-shadow:0 2px 10px rgba(0,0,0,.7)">🇯🇵 日本代表</div><div class="text-[11px] sm:text-xs text-slate-200" style="text-shadow:0 1px 6px rgba(0,0,0,.7)">監督兼任モード｜スタッフ選任・メンバー選考・国際試合・ワールドカップ</div></div></div>
         <div class="glass-card rounded-2xl p-5">
           <h2 class="text-base font-extrabold text-white mb-1">🇯🇵 日本代表スタッフ</h2>
           <p class="text-xs text-slate-400 mb-3">監督は兼任のあなた。スタッフはJ1の監督・コーチ経験者などから自分で選びます（クラブとの兼任も可）。世界的名将へのオファーも可能です（選手として所属中の人はスタッフにできません）。</p>
@@ -2515,6 +2528,12 @@ function showWorldSigningCinema(info) {
   teaser.textContent = info.teaser;
   teaser.classList.remove('world-teaser-out');
   document.getElementById('world-card-emoji').textContent = info.emoji;
+  const wImg = document.getElementById('world-card-image');
+  const wEmoji = document.getElementById('world-card-emoji');
+  if (wImg) {
+    if (info.image) { wImg.src = info.image; wImg.classList.remove('hidden'); wImg.onerror = () => wImg.classList.add('hidden'); wEmoji.classList.add('hidden'); }
+    else { wImg.classList.add('hidden'); wImg.removeAttribute('src'); wEmoji.classList.remove('hidden'); }
+  }
   document.getElementById('world-card-name').textContent = info.name;
   document.getElementById('world-card-meta').textContent = info.meta;
   document.getElementById('world-card-stats').innerHTML = info.stats.map(t => `<span class="px-2.5 py-1 rounded-full bg-white/10 border border-white/25 text-[11px] font-black text-amber-100">${t}</span>`).join('');
@@ -3234,6 +3253,11 @@ function showEventCinema(opts) {
     stampEl.classList.add('hidden');
   }
   visualEl.innerHTML = opts.visualHTML || '⚽';
+  const evImg = document.getElementById('ev-image');
+  if (evImg) {
+    if (opts.image) { evImg.src = opts.image; evImg.classList.remove('hidden'); evImg.onerror = () => evImg.classList.add('hidden'); }
+    else { evImg.classList.add('hidden'); evImg.removeAttribute('src'); }
+  }
   subEl.textContent = opts.subtitle || '';
   titleEl.textContent = opts.title || '';
 
@@ -7863,7 +7887,7 @@ function announceNtSquad() {
   if (surprises.length) state.news.unshift('🇯🇵 代表発表：サプライズ招集は ' + surprises.map(p => p.name).join('、'));
   saveGame(false);
   showEventCinema({
-    theme: 'national', badge: 'SQUAD ANNOUNCEMENT｜日本代表メンバー発表', stamp: '代表発表', visualHTML: '🇯🇵',
+    theme: 'national', badge: 'SQUAD ANNOUNCEMENT｜日本代表メンバー発表', stamp: '代表発表', visualHTML: '🇯🇵', image: 'assets/nt_announce.webp',
     subtitle: state.season + 'シーズン 日本代表 ' + squad.length + '名',
     title: '代表メンバー、発表',
     dialogue: '選出メンバー：' + squad.map(p => p.name).join('、') + '。' + (drops.length ? ' 一方、常連の' + drops.join('、') + 'がまさかの落選。' : ' 常連は順当に選出された。') + (surprises.length ? ' そしてサプライズ招集は' + surprises.map(p => p.name).join('、') + '。新風が代表に吹き込む。' : ''),
@@ -8127,7 +8151,7 @@ function playNtFriendly(oppName) {
   };
   if (opp.ovr >= 89) {
     showEventCinema({
-      theme: 'national', badge: 'BIG MATCH｜大一番', stamp: '大一番', visualHTML: opp.flag,
+      theme: 'national', badge: 'BIG MATCH｜大一番', stamp: '大一番', visualHTML: opp.flag, image: 'assets/nt_bigmatch.webp',
       subtitle: '日本代表 vs ' + opp.name + '代表（OVR ' + opp.ovr + '）',
       title: '強豪との大一番',
       dialogue: '相手は世界の強豪 ' + opp.name + '。スタジアムの空気が張りつめる。日本代表の現在地を測る、格好のテストマッチだ。',
@@ -8167,8 +8191,9 @@ function wcDrawOpponent(wc, stage) {
 function renderNtWc(uc, matchEl, squad) {
   const data = ntSeasonData();
   const wc = data.wc;
+  const wcBanner = '<img src="assets/wc_stadium.webp" alt="" class="w-full rounded-xl border border-slate-700/60 mb-3 block" style="aspect-ratio:16/6;object-fit:cover" onerror="this.style.display=\'none\'">';
   if (!wc) {
-    matchEl.innerHTML = '<p class="text-sm text-slate-200 mb-2">🏆 <b>ワールドカップ開催シーズン</b>です。第16節後の代表ウィークが大会期間になります。</p>'
+    matchEl.innerHTML = wcBanner + '<p class="text-sm text-slate-200 mb-2">🏆 <b>ワールドカップ開催シーズン</b>です。第16節後の代表ウィークが大会期間になります。</p>'
       + '<p class="text-xs text-slate-400 mb-3">出場には代表メンバー<b class="text-white">26名ちょうど</b>の登録が必要です（現在 ' + squad.length + '名）。グループステージ3試合→決勝トーナメント（ラウンド16→準々決勝→準決勝→決勝）の一発勝負です。</p>'
       + '<button id="nt-wc-start" class="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 text-white font-extrabold"' + (squad.length !== 26 ? ' disabled style="opacity:.45"' : '') + '>🏆 グループ抽選会へ（大会開始）</button>';
     const b = document.getElementById('nt-wc-start');
@@ -8176,7 +8201,7 @@ function renderNtWc(uc, matchEl, squad) {
       const wcd = wcInit(ntSeasonData());
       saveGame(false);
       showEventCinema({
-        theme: 'national', badge: 'WORLD CUP｜グループ抽選', stamp: '抽選結果', visualHTML: '🏆',
+        theme: 'national', badge: 'WORLD CUP｜グループ抽選', stamp: '抽選結果', visualHTML: '🏆', image: 'assets/wc_draw.webp',
         subtitle: 'ワールドカップ グループステージ組み合わせ',
         title: '日本の組：' + wcd.groupNames.join('、'),
         dialogue: '抽選の結果、日本は ' + wcd.groupNames.join('、') + ' と同じグループに入った。2位以内（3位でも勝点次第）で決勝トーナメント進出が決まる。',
@@ -8210,7 +8235,7 @@ function renderNtWc(uc, matchEl, squad) {
     if (squad.length < 18) html += '<p class="text-xs text-rose-300">代表メンバーが不足しています（18名以上必要）。</p>';
     else html += '<button id="nt-wc-play" class="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-rose-600 text-white font-extrabold">⚽ ' + stageLabel + 'を行う（vs ' + opp.name + '）</button>';
   }
-  matchEl.innerHTML = html;
+  matchEl.innerHTML = wcBanner + html;
   const pb = document.getElementById('nt-wc-play');
   if (pb) pb.addEventListener('click', playNtWcMatch);
 }
@@ -8274,7 +8299,7 @@ function playNtWcMatch() {
       state.news.unshift('🏆🏆 日本代表、ワールドカップ優勝！！ ' + opp.name + 'を決勝で破る快挙');
       finishWindowIfDone();
       saveGame(false); renderAll();
-      showWorldSigningCinema({ badge: 'FIFA WORLD CUP CHAMPIONS', teaser: '日本が、世界の頂点に立った――', emoji: '🏆', name: 'WORLD CHAMPIONS', meta: '日本代表 ワールドカップ優勝（決勝 ' + r.jg + ' - ' + r.og + ' vs ' + opp.name + (pkText ? '／PK ' + pkText : '') + '）', stats: [['優勝賞金', '¥10億'], ['支持率', '+15'], ['決勝の相手', opp.flag + ' ' + opp.name]] });
+      showWorldSigningCinema({ image: 'assets/wc_trophy.webp', badge: 'FIFA WORLD CUP CHAMPIONS', teaser: '日本が、世界の頂点に立った――', emoji: '🏆', name: 'WORLD CHAMPIONS', meta: '日本代表 ワールドカップ優勝（決勝 ' + r.jg + ' - ' + r.og + ' vs ' + opp.name + (pkText ? '／PK ' + pkText : '') + '）', stats: [['優勝賞金', '¥10億'], ['支持率', '+15'], ['決勝の相手', opp.flag + ' ' + opp.name]] });
       return;
     }
     wc.stage = { r16: 'qf', qf: 'sf', sf: 'f' }[stageNow];

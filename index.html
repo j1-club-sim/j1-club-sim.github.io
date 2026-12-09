@@ -3439,6 +3439,253 @@ function pickSpecialEventType() {
   return null;
 }
 
+// =========================================================================
+// CUPS: domestic cup, AFC Champions League, Club World Cup
+// Cup fixtures are woven into the league calendar: after certain league
+// rounds a cup match is offered as a cinema with a real tactical choice
+// (go all-out vs rotate the squad), then the result cinema follows.
+// =========================================================================
+function bumpTitle(key) {
+  state.titles = state.titles || { league: 0, cup: 0, acl: 0, cwc: 0 };
+  state.titles[key] = (state.titles[key] || 0) + 1;
+}
+
+function simCupScore(mine, opp) {
+  const expH = Math.max(0.35, 1.35 + (mine.atk - opp.def) * 0.045 + (mine.mid - opp.mid) * 0.02 + 0.18);
+  const expA = Math.max(0.30, 1.15 + (opp.atk - mine.def) * 0.045 + (opp.mid - mine.mid) * 0.02);
+  const poisson = (lam) => {
+    let L = Math.exp(-lam), k = 0, p = 1;
+    do { k++; p *= Math.random(); } while (p > L && k < 7);
+    return k - 1;
+  };
+  return { gh: poisson(expH), ga: poisson(expA) };
+}
+
+function cupStrengthFromBase(base) {
+  return { atk: base + 2, mid: base, def: base + 1 };
+}
+
+function applyCupFatigue(amount) {
+  const uc = state.clubs[state.userClubId];
+  uc.players.forEach(p => { if (p.starter) p.fatigue = Math.min(95, (p.fatigue || 0) + amount); });
+}
+
+function getCupFixtureDue(playedRound) {
+  if (!state) return null;
+  if (!state.cup) state.cup = { stage: 0, alive: true, won: false };
+  const cup = state.cup;
+  if (cup.alive) {
+    if (playedRound === 12 && cup.stage === 0) return 'cupQF';
+    if (playedRound === 22 && cup.stage === 1) return 'cupSF';
+    if (playedRound === 32 && cup.stage === 2) return 'cupF';
+  }
+  const acl = state.acl;
+  if (acl && acl.alive) {
+    const groupRounds = [8, 14, 20];
+    if (acl.stage === 'group' && groupRounds.includes(playedRound) && (acl.played || 0) === groupRounds.indexOf(playedRound)) return 'aclG';
+    if (playedRound === 26 && acl.stage === 'sf') return 'aclSF';
+    if (playedRound === 34 && acl.stage === 'final') return 'aclF';
+  }
+  return null;
+}
+
+function playCupFixture(kind) {
+  const uc = state.clubs[state.userClubId];
+  if (!uc) return;
+  const myStr = getTeamStrength(uc);
+  let oppName, oppStr, badge, compName, stageName, theme;
+  if (kind === 'cupQF' || kind === 'cupSF' || kind === 'cupF') {
+    const others = Object.values(state.clubs).filter(c => c.id !== uc.id);
+    const opp = others[Math.floor(Math.random() * others.length)];
+    oppName = opp.name; oppStr = getTeamStrength(opp);
+    badge = 'LEAGUE CUP｜国内カップ';
+    compName = '国内カップ';
+    stageName = kind === 'cupQF' ? '準々決勝' : kind === 'cupSF' ? '準決勝' : '決勝';
+    theme = 'press';
+  } else {
+    const aclFixtures = {
+      aclG: [['上海海港', 84], ['全北現代', 86], ['アル・サッド', 83]],
+      aclSF: [['アル・ヒラル', 89]],
+      aclF: [['アル・イテハド', 91]]
+    };
+    const idx = kind === 'aclG' ? (state.acl.played || 0) : 0;
+    const [nm, base] = aclFixtures[kind][idx];
+    oppName = nm; oppStr = cupStrengthFromBase(base);
+    badge = 'ACL｜アジアチャンピオンズリーグ';
+    compName = 'ACL';
+    stageName = kind === 'aclG' ? `グループ第${(state.acl.played || 0) + 1}戦` : kind === 'aclSF' ? '準決勝' : '決勝';
+    theme = 'national';
+  }
+  const approachCinema = (approachLabel, fatigue, mod) => {
+    const mine = { atk: myStr.atk + mod, mid: myStr.mid + mod, def: myStr.def + mod };
+    const { gh, ga } = simCupScore(mine, oppStr);
+    applyCupFatigue(fatigue);
+    let outcome, resultLine, pkNote = '';
+    if (gh > ga) outcome = 'win';
+    else if (gh < ga) outcome = 'lose';
+    else if (kind === 'aclG') outcome = 'draw';
+    else {
+      const myAvg = (mine.atk + mine.mid + mine.def) / 3;
+      const oppAvg = (oppStr.atk + oppStr.mid + oppStr.def) / 3;
+      const pkProb = Math.max(0.3, Math.min(0.7, 0.5 + (myAvg - oppAvg) * 0.02));
+      outcome = Math.random() < pkProb ? 'win' : 'lose';
+      pkNote = `（PK戦の末、${outcome === 'win' ? '勝利' : '敗北'}）`;
+    }
+    resultLine = `${uc.short} ${gh} - ${ga} ${oppName}${pkNote}`;
+    let prizeText = '';
+    const addFunds = v => { state.funds = Number((state.funds + v).toFixed(2)); };
+    if (kind === 'cupQF') {
+      if (outcome === 'win') { state.cup.stage = 1; addFunds(0.5); prizeText = '勝利賞金 ¥0.5億'; }
+      else state.cup.alive = false;
+    } else if (kind === 'cupSF') {
+      if (outcome === 'win') { state.cup.stage = 2; addFunds(1); prizeText = '勝利賞金 ¥1億'; }
+      else state.cup.alive = false;
+    } else if (kind === 'cupF') {
+      state.cup.alive = false;
+      if (outcome === 'win') {
+        state.cup.won = true; addFunds(3);
+        state.fanSupport = Math.min(100, state.fanSupport + 6);
+        bumpTitle('cup');
+        prizeText = '優勝賞金 ¥3億＆タイトル獲得！';
+      }
+    } else if (kind === 'aclG') {
+      const acl = state.acl;
+      acl.played = (acl.played || 0) + 1;
+      if (outcome === 'win') { acl.pts += 3; addFunds(0.8); prizeText = '勝利賞金 ¥0.8億'; }
+      else if (outcome === 'draw') { acl.pts += 1; addFunds(0.3); prizeText = '引分賞金 ¥0.3億'; }
+      if (acl.played >= 3) {
+        if (acl.pts >= 5 || (acl.pts === 4 && Math.random() < 0.5)) {
+          acl.stage = 'sf'; addFunds(2);
+          prizeText += '／グループ突破ボーナス ¥2億！準決勝進出';
+        } else {
+          acl.alive = false;
+          prizeText += '／グループ敗退…';
+        }
+      } else {
+        prizeText += `／現在の勝点 ${acl.pts}`;
+      }
+    } else if (kind === 'aclSF') {
+      if (outcome === 'win') { state.acl.stage = 'final'; addFunds(2); prizeText = '勝利賞金 ¥2億'; }
+      else state.acl.alive = false;
+    } else if (kind === 'aclF') {
+      state.acl.alive = false;
+      if (outcome === 'win') {
+        state.acl.won = true; addFunds(6);
+        state.fanSupport = Math.min(100, state.fanSupport + 8);
+        bumpTitle('acl');
+        state.cwcQualified = true;
+        prizeText = '優勝賞金 ¥6億＆アジア制覇！クラブワールドカップ出場決定！';
+      }
+    }
+    const wonLike = outcome === 'win';
+    state.news.unshift(`${kind.startsWith('cup') ? '🏆' : '🌏'} ${compName}${stageName} ${resultLine}（${wonLike ? '勝利' : outcome === 'draw' ? '引分' : '敗北'}）${prizeText ? '｜' + prizeText : ''}`);
+    saveGame(false); renderAll();
+    showEventCinema({
+      theme,
+      badge: `${badge}｜結果`,
+      stamp: wonLike ? '勝利!!' : outcome === 'draw' ? '引分' : '敗北…',
+      visualHTML: wonLike ? '🎉' : '⚽',
+      subtitle: `${compName} ${stageName}`,
+      title: resultLine,
+      dialogue: wonLike
+        ? `「${approachLabel}で臨んだ一戦、見事に勝ち切りました！${prizeText}」`
+        : outcome === 'draw'
+          ? `「${approachLabel}で臨んだ一戦は引き分け。${prizeText}」`
+          : `「${approachLabel}で臨みましたが、力及ばず…。${prizeText || 'カップ戦の挑戦はここで終わりました。'}"`,
+      chips: [`${compName} ${stageName}`, `先発の疲労 +${fatigue}`],
+      actions: [{ label: wonLike ? '素晴らしい！' : '切り替えていこう', primary: true }]
+    });
+  };
+  showEventCinema({
+    theme,
+    badge,
+    stamp: `${compName} ${stageName}`,
+    visualHTML: '🏆',
+    subtitle: `vs ${oppName}`,
+    title: `${compName}${stageName}、${oppName}戦`,
+    dialogue: `「リーグ戦の合間に${compName}の${stageName}が行われます。相手は${oppName}。過密日程の中、どう臨みますか。」`,
+    chips: [`対戦相手 ${oppName}`, `自チーム戦力 OVR ${Math.round((myStr.atk + myStr.mid + myStr.def) / 3)}`],
+    actions: [
+      { label: 'ベストメンバーで全力で勝ちに行く（先発の疲労+10／勝率アップ）', primary: true, onClick: () => approachCinema('ベストメンバー', 10, 2) },
+      { label: '主力を温存してターンオーバー（先発の疲労+4／勝率ダウン）', onClick: () => approachCinema('ターンオーバー', 4, -3) }
+    ]
+  });
+}
+
+function startCWC() {
+  if (!state || !state.cwcQualified) return;
+  state.cwcQualified = false;
+  const uc = state.clubs[state.userClubId];
+  const myStr = getTeamStrength(uc);
+  const playStage = (stageName, oppName, base, prize, isFinal) => {
+    const oppStr = cupStrengthFromBase(base);
+    showEventCinema({
+      theme: 'national',
+      badge: 'CLUB WORLD CUP｜クラブワールドカップ',
+      stamp: isFinal ? '世界一決定戦' : '準決勝',
+      visualHTML: '🌍',
+      subtitle: `vs ${oppName}`,
+      title: `クラブW杯${stageName}、${oppName}戦`,
+      dialogue: `「アジア王者として臨む世界の舞台。${stageName}の相手は${oppName}です。勝てば${isFinal ? '世界一の称号と賞金¥10億' : '決勝進出と賞金¥4億'}。」`,
+      chips: [`対戦相手 ${oppName}`, `相手戦力 OVR ${base}`],
+      actions: [
+        {
+          label: '世界に挑む！',
+          primary: true,
+          onClick: () => {
+            const { gh, ga } = simCupScore(myStr, oppStr);
+            let outcome = gh > ga ? 'win' : gh < ga ? 'lose' : (Math.random() < 0.45 ? 'win' : 'lose');
+            const line = `${uc.short} ${gh} - ${ga} ${oppName}`;
+            if (outcome === 'win') {
+              state.funds = Number((state.funds + prize).toFixed(2));
+              if (isFinal) {
+                state.fanSupport = Math.min(100, state.fanSupport + 10);
+                bumpTitle('cwc');
+                state.news.unshift(`🌍 クラブワールドカップ優勝！！${line}で世界一に！賞金¥10億獲得`);
+              } else {
+                state.news.unshift(`🌍 クラブW杯準決勝 ${line} で勝利！賞金¥4億。決勝進出！`);
+              }
+              saveGame(false); renderAll();
+              showEventCinema({
+                theme: 'national',
+                badge: 'CLUB WORLD CUP｜結果',
+                stamp: isFinal ? '世界一!!' : '決勝進出!!',
+                visualHTML: '🏆',
+                subtitle: `クラブW杯 ${stageName}`,
+                title: line,
+                dialogue: isFinal
+                  ? `「やりました！世界の頂点です！クラブの歴史に永遠に刻まれる優勝です！」`
+                  : `「見事な勝利！賞金¥4億を獲得し、決勝へ駒を進めました。」`,
+                chips: [`賞金 ¥${prize}億`],
+                actions: [{
+                  label: isFinal ? '世界一だ！' : '決勝へ！',
+                  primary: true,
+                  onClick: isFinal ? undefined : () => playStage('決勝', '欧州王者 マドリード・ロイヤル', 96, 10, true)
+                }]
+              });
+            } else {
+              state.news.unshift(`🌍 クラブW杯${stageName} ${line} で敗北。世界の壁は高かった`);
+              saveGame(false); renderAll();
+              showEventCinema({
+                theme: 'national',
+                badge: 'CLUB WORLD CUP｜結果',
+                stamp: '敗北…',
+                visualHTML: '⚽',
+                subtitle: `クラブW杯 ${stageName}`,
+                title: line,
+                dialogue: `「世界の強豪の壁は厚かった…。それでも、この舞台に立てたことはクラブの誇りです。」`,
+                chips: [`クラブW杯 ${stageName}敗退`],
+                actions: [{ label: 'この経験を糧に', primary: true }]
+              });
+            }
+          }
+        }
+      ]
+    });
+  };
+  playStage('準決勝', '南米王者 フラメンゴ・ド・リオ', 92, 4, false);
+}
+
 function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType = null) {
   if (!state) return false;
   const uc = state.clubs[state.userClubId];
@@ -3472,6 +3719,8 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
   if (benched.length) allCandidates.push('fan_petition');
   if (stars.length) allCandidates.push('sponsor_request');
   if ((state.youthTeam || []).some(p => p.age <= 17 && p.ovr >= 66)) allCandidates.push('youth_demand');
+  if (uc.players.some(p => !p.isLoan && !p.isType2 && ((p.injured || 0) >= 2 || (p.age >= 34 && p.ovr >= 78) || p.age >= 37))) allCandidates.push('forced_retirement');
+  if (state.funds >= 1.2 && state.round <= 30) allCandidates.push('big_friendly');
   allCandidates.push('naming_rights', 'sponsor_renewal');
   if (state.funds >= 2) allCandidates.push('repair_bill');
   if (stars.length && state.funds >= 0.6) allCandidates.push('ace_bonus');
@@ -3481,8 +3730,8 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
 
   const categoryMap = {
     training: ['awaken', 'mentor', 'combo', 'abroad_loan', 'clash', 'late', 'captain_talk', 'youth_demand'],
-    front: ['sponsor_deal', 'europe', 'domestic_offer', 'agent_offer', 'returnee', 'scout_request', 'salary', 'sns_trouble', 'leak', 'fan_petition', 'sponsor_request', 'ref_protest', 'naming_rights', 'sponsor_renewal', 'repair_bill', 'ace_bonus', 'stadium_move'],
-    medical: ['slump', 'national', 'fan', 'family_care', 'family_birth', 'homesick'],
+    front: ['sponsor_deal', 'europe', 'domestic_offer', 'agent_offer', 'returnee', 'scout_request', 'salary', 'sns_trouble', 'leak', 'fan_petition', 'sponsor_request', 'ref_protest', 'naming_rights', 'sponsor_renewal', 'repair_bill', 'ace_bonus', 'stadium_move', 'big_friendly'],
+    medical: ['slump', 'national', 'fan', 'family_care', 'family_birth', 'homesick', 'forced_retirement'],
     all: allCandidates
   };
   let candidates = allCandidates;
@@ -5147,6 +5396,148 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     return true;
   }
 
+  if (type === 'big_friendly') {
+    const tiers = [
+      { name: '欧州王者級 ビッグクラブ', base: 95, fee: 1.2, gate: 2.4 },
+      { name: '欧州強豪クラブ', base: 90, fee: 0.6, gate: 1.4 }
+    ];
+    const friendlyActions = tiers.filter(t => state.funds >= t.fee).map((t, i) => ({
+      label: `${t.name}を招く（開催費¥${t.fee}億／入場料+¥${t.gate}億）`,
+      primary: i === 0,
+      onClick: () => {
+        state.funds = Number((state.funds + t.gate - t.fee).toFixed(2));
+        applyCupFatigue(6);
+        const { gh, ga } = simCupScore(getTeamStrength(uc), cupStrengthFromBase(t.base));
+        const outcome = gh > ga ? 'win' : gh < ga ? 'lose' : 'draw';
+        const fanDelta = outcome === 'win' ? 8 : outcome === 'draw' ? 4 : -1;
+        state.fanSupport = Math.max(0, Math.min(100, state.fanSupport + fanDelta));
+        const line = `${uc.short} ${gh} - ${ga} ${t.name}`;
+        state.news.unshift(`🤝 親善試合 ${line}（${outcome === 'win' ? '勝利' : outcome === 'draw' ? '引分' : '敗北'}）。興行は大成功で差し引き+¥${(t.gate - t.fee).toFixed(1)}億`);
+        saveGame(false); renderAll();
+        showEventCinema({
+          theme: 'press',
+          badge: 'FRIENDLY｜親善試合 結果',
+          stamp: outcome === 'win' ? '大金星!!' : outcome === 'draw' ? '好勝負' : '力の差',
+          visualHTML: '🤝',
+          subtitle: `親善試合 vs ${t.name}`,
+          title: line,
+          dialogue: outcome === 'win'
+            ? `「世界のビッグクラブから白星！スタジアムは大熱狂です。この一戦はクラブの財産になります。」`
+            : outcome === 'draw'
+              ? `「ビッグクラブと互角の好勝負。集まったファンは大満足で帰路につきました。」`
+              : `「結果は敗戦でしたが、世界のトップと真剣勝負ができた経験は若手の財産です。」`,
+          chips: [`興行収支 +¥${(t.gate - t.fee).toFixed(1)}億`, `支持率 ${fanDelta >= 0 ? '+' : ''}${fanDelta}`],
+          actions: [{ label: '忘れられない一戦になった', primary: true }]
+        });
+      }
+    }));
+    friendlyActions.push({
+      label: '今回は開催を見送る',
+      onClick: () => { showToast('親善試合は見送りました', 'emerald'); }
+    });
+    showEventCinema({
+      theme: 'press',
+      badge: 'FRIENDLY｜ビッグクラブ親善試合',
+      stamp: '来日オファー',
+      visualHTML: '🤝',
+      subtitle: `${uc.name} フロント`,
+      title: `欧州ビッグクラブから親善試合のオファー`,
+      dialogue: `「欧州のビッグクラブが来日ツアーの対戦相手を探しています。開催費はかかりますが、満員のスタジアムと世界への発信が見込めます。どうしますか。」`,
+      chips: [`クラブ資金 ¥${state.funds.toFixed(1)}億`],
+      actions: friendlyActions
+    });
+    return true;
+  }
+
+  if (type === 'forced_retirement') {
+    const p = [...uc.players]
+      .filter(x => !x.isLoan && !x.isType2 && ((x.injured || 0) >= 2 || (x.age >= 34 && x.ovr >= 78) || x.age >= 37))
+      .sort((a, b) => b.ovr - a.ovr)[0];
+    if (!p) return false;
+    const retirePlayer = () => {
+      const idx = uc.players.findIndex(x => x.uid === p.uid);
+      if (idx < 0) return;
+      const wasStarter = p.starter;
+      const wasCaptain = uc.captainUid === p.uid;
+      uc.players.splice(idx, 1);
+      if (wasCaptain) {
+        const next = [...uc.players].sort((a, b) => b.ovr - a.ovr)[0];
+        if (next) uc.captainUid = next.uid;
+      }
+      if (wasStarter) autoPickStarters(uc.players, uc.formation, uc);
+    };
+    showEventCinema({
+      theme: 'alert',
+      badge: 'RETIREMENT｜無念の引退勧告',
+      stamp: 'ドクターの宣告',
+      visualHTML: '🩺',
+      subtitle: `${uc.name} ${p.role || p.pos}｜${p.age}歳`,
+      title: `${p.name}に、現役続行は困難との診断…`,
+      dialogue: `「長年の負担で故障が限界に達しています。これ以上プレーを続ければ、日常生活にも支障が出かねません。」チームドクターの宣告に、${p.name}は静かにうつむきました。本人は「まだやれる」と思っています。どう向き合いますか。`,
+      chips: [`${p.role || p.pos} ${p.name}`, `OVR ${p.ovr}`, `${p.age}歳`],
+      actions: [
+        {
+          label: '引退を受け入れ、盛大な引退セレモニーを開く（資金-¥0.5億／支持率+5／全員士気+3）',
+          primary: true,
+          onClick: () => {
+            if (state.funds >= 0.5) state.funds = Number((state.funds - 0.5).toFixed(2));
+            retirePlayer();
+            uc.players.forEach(pl => { pl.morale = Math.min(100, (pl.morale ?? 80) + 3); });
+            state.fanSupport = Math.min(100, state.fanSupport + 5);
+            state.news.unshift(`🩺 ${p.name}が現役引退。盛大なセレモニーで、ファンと仲間に見送られた`);
+            saveGame(false); renderAll();
+            showToast(`${p.name}の引退セレモニーを行いました`, 'emerald');
+          }
+        },
+        {
+          label: 'コーチとしてクラブに残す（資金-¥0.2億／全員士気+5／若手のパス+1）',
+          onClick: () => {
+            if (state.funds >= 0.2) state.funds = Number((state.funds - 0.2).toFixed(2));
+            retirePlayer();
+            uc.players.forEach(pl => {
+              pl.morale = Math.min(100, (pl.morale ?? 80) + 5);
+              if (pl.age <= 24) pl.pas = Math.min(97, pl.pas + 1);
+            });
+            state.news.unshift(`🩺 ${p.name}は引退し、クラブのコーチに就任。経験は若手へ受け継がれる`);
+            saveGame(false); renderAll();
+            showToast(`${p.name}がコーチに就任しました`, 'emerald');
+          }
+        },
+        {
+          label: 'セカンドオピニオンを求める（半分は現役続行、半分は引退確定）',
+          onClick: () => {
+            if (Math.random() < 0.5) {
+              p.ovr = Math.max(60, p.ovr - 4);
+              p.injured = 0;
+              p.morale = Math.min(100, (p.morale ?? 80) + 10);
+              state.news.unshift(`🩺 セカンドオピニオンで「保存療法なら現役続行可能」との診断！${p.name}がピッチに戻る（OVR ${p.ovr}）`);
+              saveGame(false); renderAll();
+              showToast(`${p.name}の現役続行が決まりました！`, 'emerald');
+            } else {
+              retirePlayer();
+              uc.players.forEach(pl => { pl.morale = Math.max(10, (pl.morale ?? 80) - 3); });
+              state.news.unshift(`🩺 セカンドオピニオンでも診断は覆らず、${p.name}の引退が確定した`);
+              saveGame(false); renderAll();
+              showToast('診断は覆りませんでした…', 'rose');
+            }
+          }
+        },
+        {
+          label: '本人の意志を尊重して現役続行させる（本人士気-6／OVR-2）',
+          onClick: () => {
+            p.ovr = Math.max(60, p.ovr - 2);
+            if ((p.injured || 0) > 1) p.injured = 1;
+            p.morale = Math.max(10, (p.morale ?? 80) - 6);
+            state.news.unshift(`🩺 ${p.name}はリスクを承知で現役続行を決断。無事を祈るしかない`);
+            saveGame(false); renderAll();
+            showToast(`${p.name}は現役を続けます`, 'rose');
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
   if (type === 'late') {
     const p = youngsters[Math.floor(Math.random() * youngsters.length)];
     showEventCinema({
@@ -5836,7 +6227,11 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
     state.lastSeasonRank = finalRank;
     const prize = finalRank === 1 ? 8.0 : finalRank <= 4 ? 4.0 : finalRank <= 10 ? 2.0 : 1.0;
     state.funds = Number((state.funds + prize).toFixed(2));
-    if (finalRank === 1) state.pendingTitleCelebration = true;
+    if (finalRank === 1) { state.pendingTitleCelebration = true; bumpTitle('league'); }
+    if (finalRank <= 3 || (state.cup && state.cup.won)) {
+      state.aclQualified = true;
+      state.news.unshift(`🌏 来季のAFCチャンピオンズリーグ出場権を獲得！（${finalRank <= 3 ? `リーグ${finalRank}位` : '国内カップ優勝'}）`);
+    }
     state.news.unshift(`🏆 2026/27シーズン終了！最終順位 ${finalRank}位（分配金 +¥${prize.toFixed(1)}億獲得）`);
     showToast(`シーズン終了！最終順位 ${finalRank}位`, 'emerald');
   }
@@ -5867,7 +6262,10 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
     state.activeEffects = remaining;
   }
 
-  if (state.pendingTitleCelebration) {
+  const cupFixture = state.round <= 38 ? getCupFixtureDue(state.round - 1) : null;
+  if (cupFixture) {
+    setTimeout(() => playCupFixture(cupFixture), 420);
+  } else if (state.pendingTitleCelebration) {
     state.pendingTitleCelebration = false;
     const celebType = Math.random() < 0.5 ? 'legend_visit' : 'media_doc';
     setTimeout(() => triggerRandomPersonalEvent(true, 'all', celebType), 360);
@@ -7935,10 +8333,17 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('off-funds').textContent = `¥${state.funds.toFixed(2)}億`;
     document.getElementById('off-squad-count').textContent = `${uc.players.length}名`;
     document.getElementById('off-review-badge').textContent = `${curSeason}シーズン最終結果`;
-    document.getElementById('off-review-text').textContent = `最終順位 ${rank}位（${uc.stats.w}勝${uc.stats.d}分${uc.stats.l}敗・勝点${uc.stats.pts}）でシーズン終了！`;
+    const titles = state.titles || { league: 0, cup: 0, acl: 0, cwc: 0 };
+    const titleBits = [];
+    if (titles.league) titleBits.push(`リーグ優勝×${titles.league}`);
+    if (titles.cup) titleBits.push(`国内カップ×${titles.cup}`);
+    if (titles.acl) titleBits.push(`ACL×${titles.acl}`);
+    if (titles.cwc) titleBits.push(`クラブW杯×${titles.cwc}`);
+    document.getElementById('off-review-text').textContent = `最終順位 ${rank}位（${uc.stats.w}勝${uc.stats.d}分${uc.stats.l}敗・勝点${uc.stats.pts}）でシーズン終了！` + (titleBits.length ? ` 獲得タイトル通算：${titleBits.join('・')}` : '');
     document.getElementById('btn-off-start-season').textContent = `⚽ ${nextSeason}シーズンを開幕する！`;
 
     updateOffSeasonGachaUI();
+    if (state.cwcQualified) setTimeout(() => startCWC(), 800);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -8325,6 +8730,10 @@ window.addEventListener('DOMContentLoaded', () => {
     state.offSeasonJoined = [];
     state.activeEffects = [];
     state.schedule = generateSchedule(Object.keys(state.clubs));
+    state.cup = { stage: 0, alive: true, won: false };
+    state.acl = state.aclQualified ? { stage: 'group', pts: 0, played: 0, alive: true, won: false } : null;
+    if (state.acl) state.news.unshift(`🌏 AFCチャンピオンズリーグに参戦！グループ第1戦は第8節の後に行われる`);
+    state.aclQualified = false;
     state.pointsHistory = [{ round: 0, pts: 0 }];
     state.news.unshift(`🌟 ${nextSeason} 明治安田J1リーグが開幕しました！`);
 

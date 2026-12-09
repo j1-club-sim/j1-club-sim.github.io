@@ -3432,6 +3432,39 @@ const STAFF_POOL = [
 function staffRating(role) {
   return state && state.staff && state.staff[role] ? state.staff[role].rating : 0;
 }
+// Names currently registered as players anywhere (clubs, youth, loaned out).
+function activePlayerNames() {
+  const names = new Set();
+  if (!state) return names;
+  Object.values(state.clubs || {}).forEach(c => (c.players || []).forEach(p => names.add(p.name)));
+  (state.youthTeam || []).forEach(p => names.add(p.name));
+  (state.loanedOut || []).forEach(l => { if (l.player) names.add(l.player.name); });
+  return names;
+}
+function staffEmployedNames() {
+  const names = new Set();
+  if (state && state.staff) Object.values(state.staff).forEach(st => { if (st) names.add(st.name); });
+  return names;
+}
+// Dream targets: world superstars and legendary managers who may approach
+// a proven club with an offer of their own.
+const WORLD_STARS = [
+  { name: 'クリスティアーノ・ロナウド', pos: 'FW', age: 39, ovr: 90, fee: 12, club: 'アル・ナスル' },
+  { name: 'リオネル・メッシ', pos: 'FW', age: 37, ovr: 91, fee: 14, club: 'インテル・マイアミ' },
+  { name: 'ジュード・ベリンガム', pos: 'MF', age: 23, ovr: 93, fee: 20, club: 'レアル・マドリード' },
+  { name: 'キリアン・エムバペ', pos: 'FW', age: 27, ovr: 95, fee: 24, club: 'レアル・マドリード' },
+  { name: 'アーリング・ハーランド', pos: 'FW', age: 25, ovr: 94, fee: 22, club: 'マンチェスター・シティ' },
+  { name: 'ヴィニシウス・ジュニオール', pos: 'FW', age: 25, ovr: 93, fee: 20, club: 'レアル・マドリード' },
+  { name: 'モハメド・サラー', pos: 'FW', age: 33, ovr: 92, fee: 16, club: 'リヴァプール' },
+  { name: 'ケヴィン・デ・ブライネ', pos: 'MF', age: 34, ovr: 90, fee: 12, club: 'ナポリ' }
+];
+const WORLD_COACHES = [
+  { name: 'ジョゼ・モウリーニョ', from: '元レアル・マドリード監督', fee: 3.0 },
+  { name: 'ペップ・グアルディオラ', from: 'マンチェスター・シティ監督', fee: 3.5 },
+  { name: 'ユルゲン・クロップ', from: '元リヴァプール監督', fee: 3.0 },
+  { name: 'カルロ・アンチェロッティ', from: 'ブラジル代表監督', fee: 3.0 },
+  { name: 'ジネディーヌ・ジダン', from: '元レアル・マドリード監督', fee: 2.5 }
+];
 
 // Reincarnation registry: when a notable player (OVR 76+) retires, he is
 // remembered here and returns as a youngster a few seasons later.
@@ -3797,6 +3830,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     const titleCount = (tt.league || 0) + (tt.cup || 0) + (tt.acl || 0) + (tt.cwc || 0);
     const myRankNow = getSortedStandings().findIndex(c => c.id === state.userClubId) + 1;
     if (!state.pendingClubSwitch && (titleCount >= 1 || (myRankNow > 0 && myRankNow <= 2 && state.round >= 30))) allCandidates.push('manager_offer');
+    if (titleCount >= 1 && state.funds >= 3) allCandidates.push('world_star_approach');
   }
   // Real-life events: family matters, homesickness, dressing-room friction.
   const familyPlayers = uc.players.filter(p => p.age >= 25 && !p.isType2);
@@ -3810,7 +3844,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
   if (benched.length) allCandidates.push('fan_petition');
   if (stars.length) allCandidates.push('sponsor_request');
   if ((state.youthTeam || []).some(p => p.age <= 17 && p.ovr >= 66)) allCandidates.push('youth_demand');
-  if (uc.players.some(p => !p.isLoan && !p.isType2 && ((p.injured || 0) >= 2 || (p.age >= 34 && p.ovr >= 78) || p.age >= 37))) allCandidates.push('forced_retirement');
+  if (uc.players.some(p => !p.isLoan && !p.isType2 && !p.worldStar && ((p.injured || 0) >= 2 || (p.age >= 34 && p.ovr >= 78) || p.age >= 37))) allCandidates.push('forced_retirement');
   if (state.funds >= 1.2 && state.round <= 30) allCandidates.push('big_friendly');
   allCandidates.push('naming_rights', 'sponsor_renewal');
   if (state.funds >= 2) allCandidates.push('repair_bill');
@@ -5695,9 +5729,82 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     return true;
   }
 
+  if (type === 'world_star_approach') {
+    const inGame = activePlayerNames();
+    const starPool = WORLD_STARS.filter(d => !inGame.has(d.name) && state.funds >= d.fee);
+    const coachPool = WORLD_COACHES.filter(d => !(state.staff && state.staff.head && state.staff.head.name === d.name) && state.funds >= d.fee);
+    const preferPlayer = Math.random() < 0.55;
+    const usePlayer = (preferPlayer && starPool.length) || (!coachPool.length && starPool.length);
+    if (!starPool.length && !coachPool.length) return false;
+    if (usePlayer) {
+      const def = starPool[Math.floor(Math.random() * starPool.length)];
+      showEventCinema({
+        theme: 'national',
+        badge: 'WORLD STAR｜世界的スターからの逆オファー',
+        stamp: '夢の連絡',
+        visualHTML: '🌍',
+        subtitle: `${def.club} ${def.pos}｜${def.age}歳`,
+        title: `${def.name}が「日本でプレーしたい」と言ってきた！`,
+        dialogue: `「${def.name}の代理人です。本人が${uc.name}のサッカーと日本の文化に強く惹かれていて、移籍を真剣に希望しています。移籍金は ¥${def.fee}億。実現すれば、実力はもちろん、グッズやスポンサーで +¥3億 の商業効果も見込めます。世界のスターを迎えますか？」`,
+        chips: [`${def.pos} ${def.name}`, `${def.age}歳`, `OVR ${def.ovr}`, `移籍金 ¥${def.fee}億`, `現所属 ${def.club}`],
+        actions: [
+          {
+            label: `¥${def.fee}億 で迎え入れる（支持率+10／商業収入 +¥3億）`,
+            primary: true,
+            onClick: () => {
+              if (state.funds < def.fee) return showToast('移籍金が不足しています', 'rose');
+              state.funds = Number((state.funds - def.fee + 3).toFixed(2));
+              const pl = makeReturneePlayer(def, uc);
+              pl.worldStar = true;
+              pl.potential = def.ovr;
+              uc.players.push(pl);
+              autoPickStarters(uc.players, uc.formation, uc);
+              state.fanSupport = Math.min(100, state.fanSupport + 10);
+              state.news.unshift(`🌍 超大物が電撃加入！${def.name}（${def.age}歳／OVR ${def.ovr}）が${def.club}から完全移籍。世界中が注目している`);
+              saveGame(false); renderAll();
+              showToast(`${def.name}が加入しました！`, 'emerald');
+            }
+          },
+          { label: '今回は見送る（丁重にお断りする）', primary: false }
+        ]
+      });
+      return true;
+    }
+    const cd = coachPool[Math.floor(Math.random() * coachPool.length)];
+    const prevHead = state.staff && state.staff.head ? state.staff.head.name : null;
+    showEventCinema({
+      theme: 'national',
+      badge: 'LEGEND MANAGER｜名将からの逆オファー',
+      stamp: '夢の連絡',
+      visualHTML: '🧠',
+      subtitle: `${cd.from}`,
+      title: `${cd.name}がヘッドコーチ就任を希望！`,
+      dialogue: `「${cd.name}本人から連絡です。${uc.name}のプロジェクトに魅力を感じ、ヘッドコーチとして力を貸したいとのことです。契約金は ¥${cd.fee}億。世界的な名将の就任は、チームの格を一段引き上げ、商業収入 +¥2億 も見込めます${prevHead ? `（現ヘッドコーチの${prevHead}は退任します）` : ''}。」`,
+      chips: [`${cd.name}`, `評価 ★★★★★`, `契約金 ¥${cd.fee}億`, `${cd.from}`],
+      actions: [
+        {
+          label: `¥${cd.fee}億 でヘッドコーチに迎える（支持率+8／商業収入 +¥2億）`,
+          primary: true,
+          onClick: () => {
+            if (state.funds < cd.fee) return showToast('契約金が不足しています', 'rose');
+            state.funds = Number((state.funds - cd.fee + 2).toFixed(2));
+            if (!state.staff) state.staff = { head: null, dev: null, gk: null };
+            state.staff.head = { name: cd.name, from: cd.from, rating: 5, world: true };
+            state.fanSupport = Math.min(100, state.fanSupport + 8);
+            state.news.unshift(`🧠 世界的名将が就任！${cd.name}がヘッドコーチに。クラブの格が一段上がった`);
+            saveGame(false); renderAll();
+            showToast(`${cd.name}がヘッドコーチに就任しました！`, 'emerald');
+          }
+        },
+        { label: '今回は見送る（丁重にお断りする）', primary: false }
+      ]
+    });
+    return true;
+  }
+
   if (type === 'forced_retirement') {
     const p = [...uc.players]
-      .filter(x => !x.isLoan && !x.isType2 && ((x.injured || 0) >= 2 || (x.age >= 34 && x.ovr >= 78) || x.age >= 37))
+      .filter(x => !x.isLoan && !x.isType2 && !x.worldStar && ((x.injured || 0) >= 2 || (x.age >= 34 && x.ovr >= 78) || x.age >= 37))
       .sort((a, b) => b.ovr - a.ovr)[0];
     if (!p) return false;
     const secondTime = (p.retireTalkCount || 0) >= 1;
@@ -7731,7 +7838,9 @@ function renderClubTab(uc) {
     if (!state.staff) state.staff = { head: null, dev: null, gk: null };
     staffEl.innerHTML = Object.entries(STAFF_ROLES).map(([role, meta]) => {
       const cur = state.staff[role];
-      const pool = STAFF_POOL.filter(x => x.role === role && (!cur || x.name !== cur.name));
+      const busyNames = activePlayerNames();
+      staffEmployedNames().forEach(n => busyNames.add(n));
+      const pool = STAFF_POOL.filter(x => x.role === role && (!cur || x.name !== cur.name) && !busyNames.has(x.name));
       const rot = (state.seasonCount || 1) % Math.max(1, pool.length);
       const cands = pool.slice(rot).concat(pool.slice(0, rot)).slice(0, 2);
       return `
@@ -7758,6 +7867,7 @@ function renderClubTab(uc) {
     staffEl.querySelectorAll('[data-staff-hire]').forEach(b => b.addEventListener('click', () => {
       const c = STAFF_POOL.find(x => x.name === b.dataset.staffHire);
       if (!c) return;
+      if (activePlayerNames().has(c.name)) return showToast(`${c.name}は現在選手として所属中のため、コーチにはなれません`, 'rose');
       if (state.funds < c.fee) return showToast('資金が不足しています', 'rose');
       state.funds = Number((state.funds - c.fee).toFixed(2));
       const prev = state.staff[c.role];
@@ -9157,6 +9267,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const retiredHere = [];
       c.players.slice().forEach(p => {
         if (p.isType2 || p.isLoan) return;
+        if (p.worldStar && p.age < 42) return;
         const ch = retireChance(p.age);
         if (ch > 0 && Math.random() < ch && c.players.length > 17) {
           c.players.splice(c.players.indexOf(p), 1);
@@ -9209,7 +9320,7 @@ window.addEventListener('DOMContentLoaded', () => {
         }
       });
       if (state.seasonCount >= 5) {
-        const avail = LEGEND_YOUTH_POOL.filter(l => !state.usedLegendYouth.includes(l.name));
+        const avail = LEGEND_YOUTH_POOL.filter(l => !state.usedLegendYouth.includes(l.name) && !staffEmployedNames().has(l.name));
         const joinerDefs = avail.slice().sort(() => Math.random() - 0.5).slice(0, 2 + Math.floor(Math.random() * 2));
         const joiners = joinerDefs.map(l => {
           const yp = makeYouthPlayer(l.name, l.pos, 16 + Math.floor(Math.random() * 2), 74 + Math.floor(Math.random() * 7), { legend: true });
@@ -9243,7 +9354,8 @@ window.addEventListener('DOMContentLoaded', () => {
       dueList.forEach(r => {
         const taken = Object.values(state.clubs).some(c => c.players.some(p => p.name === r.name))
           || (state.youthTeam || []).some(p => p.name === r.name)
-          || state.scoutOffers.some(o => o.name === r.name);
+          || state.scoutOffers.some(o => o.name === r.name)
+          || staffEmployedNames().has(r.name);
         if (taken) return;
         const age = 16 + Math.floor(Math.random() * 2);
         const ovr = Math.round(58 + (r.peak - 58) * 0.25 + Math.random() * 4);

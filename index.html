@@ -8086,6 +8086,17 @@ function wcApply(table, home, away, hg, ag) {
   H.p++; A.p++; H.gf += hg; H.ga += ag; A.gf += ag; A.ga += hg;
   if (hg > ag) { H.w++; A.l++; H.pts += 3; } else if (hg < ag) { A.w++; H.l++; A.pts += 3; } else { H.d++; A.d++; H.pts++; A.pts++; }
 }
+function wcDrawOpponent(wc, stage) {
+  const order = ['r16', 'qf', 'sf', 'f'];
+  const ranges = { r16: [83, 87], qf: [87, 90], sf: [89, 91], f: [91, 99] };
+  const faced = new Set(wc.groupNames);
+  order.forEach(st => { if (wc.ko[st] && order.indexOf(st) < order.indexOf(stage)) faced.add(wc.ko[st]); });
+  const range = ranges[stage];
+  let poolK = NT_OPPONENTS.filter(o => o.ovr >= range[0] && o.ovr <= range[1] && !faced.has(o.name));
+  if (!poolK.length) poolK = NT_OPPONENTS.filter(o => o.ovr >= range[0] && !faced.has(o.name));
+  if (!poolK.length) poolK = NT_OPPONENTS.filter(o => o.ovr >= range[0]);
+  return poolK[Math.floor(Math.random() * poolK.length)].name;
+}
 function renderNtWc(uc, matchEl, squad) {
   const data = ntSeasonData();
   const wc = data.wc;
@@ -8118,12 +8129,11 @@ function renderNtWc(uc, matchEl, squad) {
     let oppName = null;
     if (wc.stage === 'group') oppName = wc.groupNames[wc.gPlayed];
     else {
-      if (!wc.ko[wc.stage]) {
-        const ranges = { r16: [83, 87], qf: [87, 90], sf: [89, 91], f: [91, 99] };
-        const range = ranges[wc.stage];
-        let poolK = NT_OPPONENTS.filter(o => o.ovr >= range[0] && o.ovr <= range[1] && !wc.groupNames.includes(o.name));
-        if (!poolK.length) poolK = NT_OPPONENTS.filter(o => o.ovr >= range[0]);
-        wc.ko[wc.stage] = poolK[Math.floor(Math.random() * poolK.length)].name;
+      const order = ['r16', 'qf', 'sf', 'f'];
+      const facedBefore = new Set(wc.groupNames);
+      order.forEach(st => { if (wc.ko[st] && order.indexOf(st) < order.indexOf(wc.stage)) facedBefore.add(wc.ko[st]); });
+      if (!wc.ko[wc.stage] || facedBefore.has(wc.ko[wc.stage])) {
+        wc.ko[wc.stage] = wcDrawOpponent(wc, wc.stage);
         saveGame(false);
       }
       oppName = wc.ko[wc.stage];

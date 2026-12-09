@@ -7623,7 +7623,9 @@ function renderTrainingTab(uc) {
 
   const pEl = document.getElementById('training-player-list');
   const trainStampNow = (state.seasonCount || 1) * 1000 + (state.round || 1);
-  pEl.innerHTML = uc.players.map(p => {
+  // Youngest first: the training tab is where prospects get picked.
+  const trainOrder = [...uc.players].sort((a, b) => (a.age - b.age) || (b.ovr - a.ovr));
+  pEl.innerHTML = trainOrder.map(p => {
     const trained = p.trainStamp === trainStampNow;
     return `
     <div class="flex items-center justify-between p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs">

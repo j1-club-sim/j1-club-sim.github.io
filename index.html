@@ -1326,7 +1326,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h2 class="text-base font-extrabold text-white">個別特訓プログラム（1回 ¥0.3億）</h2>
-              <p class="text-xs text-slate-400">指定選手の能力を即時強化します。若手（23歳以下）は成長ボーナスがつきます。</p>
+              <p class="text-xs text-slate-400">指定選手の能力を強化します。若手（23歳以下）は成長ボーナスがつきます。特訓は1節に1人1回までで、疲労が+10たまります。</p>
             </div>
           </div>
           <div id="training-player-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[480px] overflow-y-auto scrollbar-thin pr-1"></div>
@@ -7376,7 +7376,10 @@ function renderTrainingTab(uc) {
   }));
 
   const pEl = document.getElementById('training-player-list');
-  pEl.innerHTML = uc.players.map(p => `
+  const trainStampNow = (state.seasonCount || 1) * 1000 + (state.round || 1);
+  pEl.innerHTML = uc.players.map(p => {
+    const trained = p.trainStamp === trainStampNow;
+    return `
     <div class="flex items-center justify-between p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs">
       <div>
         <div class="flex items-center gap-1.5">
@@ -7386,24 +7389,30 @@ function renderTrainingTab(uc) {
         </div>
         <div class="text-[11px] text-slate-400 mt-1">OVR ${p.ovr} · 攻${p.atk} 守${p.def} パ${p.pas} 体${p.phy}</div>
       </div>
-      <button data-train-uid="${p.uid}" class="train-one-btn px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold transition shrink-0">
-        特訓 ¥0.3億
+      <button data-train-uid="${p.uid}" ${trained ? 'disabled' : ''} class="train-one-btn px-3 py-1.5 rounded-lg font-bold transition shrink-0 ${trained ? 'bg-slate-800 text-slate-500 cursor-not-allowed' : 'bg-sky-600 hover:bg-sky-500 text-white'}">
+        ${trained ? '今節は特訓済み' : '特訓 ¥0.3億'}
       </button>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 
   pEl.querySelectorAll('.train-one-btn').forEach(b => b.addEventListener('click', () => {
-    if (state.funds < 0.3) return showToast('資金が不足しています', 'rose');
     const p = uc.players.find(x => x.uid === b.dataset.trainUid);
     if (!p) return;
+    const stamp = (state.seasonCount || 1) * 1000 + (state.round || 1);
+    if (p.trainStamp === stamp) return showToast(`${p.name}は今節すでに特訓済みです（1節に1人1回まで）`, 'rose');
+    if (state.funds < 0.3) return showToast('資金が不足しています', 'rose');
     state.funds = Number((state.funds - 0.3).toFixed(2));
+    p.trainStamp = stamp;
     const gain = p.age <= 23 ? 2 : 1;
     if (p.pos === 'FW') p.atk = Math.min(97, p.atk + gain);
     else if (p.pos === 'MF') p.pas = Math.min(97, p.pas + gain);
     else p.def = Math.min(97, p.def + gain);
     p.phy = Math.min(97, p.phy + 1);
     p.ovr = Math.min(96, p.ovr + 1);
+    p.fatigue = Math.min(95, (p.fatigue || 0) + 10);
     playSound('click');
     showToast(`${p.name}が特訓で成長！（OVR ${p.ovr}）`, 'emerald');
+    saveGame(false);
     renderAll();
   }));
 }

@@ -104,6 +104,22 @@
       animation: ssrShimmer 2.8s ease-in-out infinite;
       pointer-events: none;
     }
+    @keyframes offCardFlip {
+      0% { transform: perspective(700px) rotateY(90deg) scale(0.92); opacity: 0.4; }
+      60% { transform: perspective(700px) rotateY(-8deg) scale(1.03); opacity: 1; }
+      100% { transform: perspective(700px) rotateY(0deg) scale(1); opacity: 1; }
+    }
+    .off-card-reveal-anim { animation: offCardFlip 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes offSsrGlow {
+      0%, 100% { box-shadow: 0 0 10px rgba(250, 204, 21, 0.35); }
+      50% { box-shadow: 0 0 26px rgba(250, 204, 21, 0.8); }
+    }
+    .off-ssr-glow { animation: offSsrGlow 2.2s ease-in-out infinite; }
+    @keyframes offCardDeal {
+      0% { transform: translateY(14px) scale(0.94); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .off-card-deal { animation: offCardDeal 0.45s ease-out both; }
     @keyframes goalPop {
       0% { transform: scale(0.65); opacity: 0; }
       45% { transform: scale(1.07); opacity: 1; }
@@ -845,12 +861,12 @@
             <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[11px] font-black text-amber-300 mb-1.5">
               NEW SEASON SPECIAL SCOUT
             </div>
-            <h2 class="text-base sm:text-lg font-black text-white">🎰 新シーズン特別10連スカウトガチャ（★5 SSR 2名確定）</h2>
-            <p class="text-xs text-slate-400 mt-0.5">自クラブ未所属のJ1実名選手からGK1・DF3・MF3・FW3の計10名を獲得可能。<span class="text-emerald-300 font-bold">毎オフシーズン初回無料</span>、追加は1回 ¥3.0億（最大3回まで）。</p>
+            <h2 class="text-base sm:text-lg font-black text-white">🎰 新シーズン特別3連スカウトガチャ（全員★5 SSR確定）</h2>
+            <p class="text-xs text-slate-400 mt-0.5">自クラブ未所属のJ1実名選手から、★5 SSR（OVR82以上）を3名獲得可能。<span class="text-amber-300 font-bold">3名全員がSSR確定</span>です。<span class="text-emerald-300 font-bold">毎オフシーズン初回無料</span>、追加は1回 ¥3.0億（最大3回まで）。</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button id="btn-off-pull-gacha" class="orb-glow px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-rose-600 to-indigo-600 hover:brightness-110 text-white font-black text-sm transition disabled:opacity-40 disabled:cursor-not-allowed">
-              🎰 初回無料 10連ガチャを引く
+              🎰 初回無料 3連ガチャを引く
             </button>
             <button id="btn-off-reveal-all" class="hidden px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition">
               ✨ すべて一気にめくる
@@ -862,12 +878,10 @@
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span class="text-amber-300 font-bold">カードをタップして開封。加入させたい選手のカードをタップすると「✓ 加入／還元」が切り替わります（還元した選手は ¥0.15億 で移籍金還元）</span>
             <div class="flex items-center gap-2">
-              <span class="text-yellow-300 font-bold">★5 SSR (OVR82+)</span>
-              <span class="text-amber-300 font-bold">★4 SR (OVR77-81)</span>
-              <span class="text-sky-300 font-bold">★3 R</span>
+              <span class="text-yellow-300 font-bold">★5 SSR (OVR82+) × 3名確定</span>
             </div>
           </div>
-          <div id="off-gacha-cards-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3"></div>
+          <div id="off-gacha-cards-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl"></div>
           <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-800">
             <div id="off-gacha-selection-summary" class="text-xs text-slate-300 font-bold">加入予定 0名</div>
             <button id="btn-off-confirm-pulls" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm transition">
@@ -1386,7 +1400,7 @@
       <!-- TAB: TRANSFER & SCOUT -->
       <section id="tab-transfer" class="hidden space-y-5">
         <div id="transfer-offseason-banner" class="hidden p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex flex-wrap items-center justify-between gap-2">
-          <div class="text-xs font-bold text-amber-200">🏆 現在オフシーズン移籍期間中です。特別10連スカウトガチャや新シーズン開幕画面に戻れます。</div>
+          <div class="text-xs font-bold text-amber-200">🏆 現在オフシーズン移籍期間中です。特別3連スカウトガチャや新シーズン開幕画面に戻れます。</div>
           <button id="btn-back-to-offseason" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition shrink-0">🎰 オフシーズン・ガチャ画面へ戻る</button>
         </div>
         <div class="glass-card rounded-2xl p-5">
@@ -3456,7 +3470,13 @@ const WORLD_STARS = [
   { name: 'アーリング・ハーランド', pos: 'FW', age: 25, ovr: 94, fee: 22, club: 'マンチェスター・シティ' },
   { name: 'ヴィニシウス・ジュニオール', pos: 'FW', age: 25, ovr: 93, fee: 20, club: 'レアル・マドリード' },
   { name: 'モハメド・サラー', pos: 'FW', age: 33, ovr: 92, fee: 16, club: 'リヴァプール' },
-  { name: 'ケヴィン・デ・ブライネ', pos: 'MF', age: 34, ovr: 90, fee: 12, club: 'ナポリ' }
+  { name: 'ケヴィン・デ・ブライネ', pos: 'MF', age: 34, ovr: 90, fee: 12, club: 'ナポリ' },
+  { name: 'ラミン・ヤマル', pos: 'FW', age: 18, ovr: 94, fee: 26, club: 'FCバルセロナ' },
+  { name: 'マイケル・オリーセ', pos: 'MF', age: 24, ovr: 90, fee: 18, club: 'バイエルン' },
+  { name: 'フロリアン・ヴィルツ', pos: 'MF', age: 22, ovr: 90, fee: 19, club: 'リヴァプール' },
+  { name: 'ジャマル・ムシアラ', pos: 'MF', age: 23, ovr: 91, fee: 20, club: 'バイエルン' },
+  { name: 'ブカヨ・サカ', pos: 'FW', age: 24, ovr: 90, fee: 18, club: 'アーセナル' },
+  { name: 'コール・パーマー', pos: 'MF', age: 23, ovr: 91, fee: 20, club: 'チェルシー' }
 ];
 const WORLD_COACHES = [
   { name: 'ジョゼ・モウリーニョ', from: '元レアル・マドリード監督', fee: 3.0 },
@@ -8930,13 +8950,13 @@ window.addEventListener('DOMContentLoaded', () => {
       pullBtn.textContent = '今オフの特別ガチャは上限（3回）に達しました';
     } else if (offSeasonState.pullsDone === 0) {
       pullBtn.disabled = false;
-      pullBtn.textContent = '🎰 初回無料 10連ガチャを引く（SSR2名確定）';
+      pullBtn.textContent = '🎰 初回無料 3連ガチャを引く（全員SSR確定）';
     } else {
       const canAfford = state.funds >= 3.0;
       pullBtn.disabled = !canAfford;
       pullBtn.textContent = canAfford
-        ? `🎰 追加10連ガチャを引く（¥3.0億・残り${remain}回）`
-        : `資金不足（追加10連には¥3.0億必要）`;
+        ? `🎰 追加3連ガチャを引く（¥3.0億・残り${remain}回）`
+        : `資金不足（追加3連には¥3.0億必要）`;
     }
 
     const joinedWrap = document.getElementById('off-joined-wrap');
@@ -8963,7 +8983,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const roleLabel = (p.roles && p.roles[0]) || p.role || p.pos;
       if (!rev) {
         return `
-          <button data-off-idx="${idx}" class="off-card-flip h-36 rounded-2xl bg-slate-900 hover:bg-slate-800 border-2 border-indigo-500/40 flex flex-col items-center justify-center gap-1.5 transition">
+          <button data-off-idx="${idx}" style="animation-delay:${idx * 0.18}s" class="off-card-flip off-card-deal h-36 rounded-2xl bg-slate-900 hover:bg-slate-800 border-2 border-amber-400/50 flex flex-col items-center justify-center gap-1.5 transition">
             <span class="text-2xl">⚽</span>
             <span class="text-[11px] font-black text-indigo-300 tracking-wider">NEW SEASON</span>
             <span class="text-[10px] text-slate-400">タップで開封</span>
@@ -8975,7 +8995,7 @@ window.addEventListener('DOMContentLoaded', () => {
           ? 'border-amber-500/50 bg-slate-900/95'
           : 'border-sky-500/40 bg-slate-900/90';
       return `
-        <button type="button" data-off-sel="${idx}" class="off-card-select text-left w-full p-3 rounded-2xl border-2 ${borderCls} ${sel ? 'ring-2 ring-emerald-400' : 'opacity-60'} transition flex flex-col justify-between h-36">
+        <button type="button" data-off-sel="${idx}" class="off-card-select text-left w-full p-3 rounded-2xl border-2 ${borderCls} ${sel ? 'ring-2 ring-emerald-400' : 'opacity-60'} ${rar.tier === 'SSR' ? 'off-ssr-glow' : ''} ${(offSeasonState.justRevealed && offSeasonState.justRevealed.has(idx)) ? 'off-card-reveal-anim' : ''} transition flex flex-col justify-between h-36">
           <div class="flex items-center justify-between gap-1">
             <span class="text-[10px] font-black px-1.5 py-0.5 rounded border ${rar.badge}">${rar.tier} ${rar.stars}</span>
             <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${sel ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">${sel ? '✓ 加入' : '還元'}</span>
@@ -8995,6 +9015,7 @@ window.addEventListener('DOMContentLoaded', () => {
       btn.addEventListener('click', () => {
         const i = parseInt(btn.dataset.offIdx, 10);
         offSeasonState.revealed[i] = true;
+        offSeasonState.justRevealed = new Set([i]);
         playSound(offSeasonState.pulled[i].ovr >= 82 ? 'ssr' : 'flip');
         renderOffSeasonGachaCards();
       });
@@ -9008,6 +9029,7 @@ window.addEventListener('DOMContentLoaded', () => {
       });
     });
 
+    if (offSeasonState.justRevealed) offSeasonState.justRevealed = new Set();
     const selCount = offSeasonState.selected.filter(Boolean).length;
     const refundCount = offSeasonState.pulled.length - selCount;
     const refundAmt = (refundCount * 0.15).toFixed(2);
@@ -9035,53 +9057,35 @@ window.addEventListener('DOMContentLoaded', () => {
       });
     });
 
-    const quota = { GK: 1, DF: 3, MF: 3, FW: 3 };
+    // Exactly 3 pulls, every one a guaranteed SSR (OVR >= 82), aiming for
+    // three different positions when the pool allows it.
     const usedNames = new Set(ownedNames);
     const picked = [];
-
-    // Exactly 2 SSRs (OVR >= 82)
     const ssrCandidates = poolAll.filter(p => p.ovr >= 82 && !usedNames.has(p.name));
-    const ssrSlots = ['FW', 'MF', 'DF', 'GK'].sort(() => Math.random() - 0.5);
-    let ssrPicked = 0;
-    for (const pos of ssrSlots) {
-      if (ssrPicked >= 2) break;
+    const posOrder = ['GK', 'DF', 'MF', 'FW'].sort(() => Math.random() - 0.5);
+    for (const pos of posOrder) {
+      if (picked.length >= 3) break;
       const list = ssrCandidates.filter(p => p.pos === pos && !usedNames.has(p.name));
-      if (list.length && quota[pos] > 0) {
+      if (list.length) {
         const chosen = list[Math.floor(Math.random() * list.length)];
         picked.push(chosen);
         usedNames.add(chosen.name);
-        quota[pos]--;
-        ssrPicked++;
       }
     }
-    while (ssrPicked < 2) {
-      const remSsr = ssrCandidates.filter(p => !usedNames.has(p.name));
-      if (!remSsr.length) break;
-      const chosen = remSsr[Math.floor(Math.random() * remSsr.length)];
-      picked.push(chosen);
-      usedNames.add(chosen.name);
-      if (quota[chosen.pos] > 0) quota[chosen.pos]--;
-      ssrPicked++;
-    }
-
-    // Fill remaining 8 slots with non-SSR (OVR < 82) respecting position quotas
-    ['GK', 'DF', 'MF', 'FW'].forEach(pos => {
-      while (quota[pos] > 0 && picked.length < 10) {
-        let list = poolAll.filter(p => p.pos === pos && p.ovr < 82 && !usedNames.has(p.name));
-        if (!list.length) list = poolAll.filter(p => p.pos === pos && !usedNames.has(p.name));
-        if (!list.length) break;
-        const chosen = list[Math.floor(Math.random() * list.length)];
-        picked.push(chosen);
-        usedNames.add(chosen.name);
-        quota[pos]--;
-      }
-    });
-    while (picked.length < 10) {
-      const rem = poolAll.filter(p => !usedNames.has(p.name));
+    while (picked.length < 3) {
+      const rem = ssrCandidates.filter(p => !usedNames.has(p.name));
       if (!rem.length) break;
       const chosen = rem[Math.floor(Math.random() * rem.length)];
       picked.push(chosen);
       usedNames.add(chosen.name);
+    }
+    // Safety net if the league somehow offers fewer than 3 SSRs: top up
+    // with the strongest remaining players.
+    while (picked.length < 3) {
+      const rem = poolAll.filter(p => !usedNames.has(p.name)).sort((a, b) => b.ovr - a.ovr);
+      if (!rem.length) break;
+      picked.push(rem[0]);
+      usedNames.add(rem[0].name);
     }
 
     if (cost > 0) {
@@ -9091,9 +9095,8 @@ window.addEventListener('DOMContentLoaded', () => {
     state.offSeasonPullsDone = offSeasonState.pullsDone;
     offSeasonState.pendingConfirm = true;
 
-    const nonSsrs = picked.filter(p => p.ovr < 82);
-    const ssrs = picked.filter(p => p.ovr >= 82).sort((a, b) => a.ovr - b.ovr);
-    offSeasonState.pulled = [...nonSsrs, ...ssrs];
+    const ssrs = picked.slice().sort((a, b) => a.ovr - b.ovr);
+    offSeasonState.pulled = ssrs;
     offSeasonState.revealed = offSeasonState.pulled.map(() => false);
     offSeasonState.selected = offSeasonState.pulled.map(() => true);
 
@@ -9130,9 +9133,15 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('btn-off-reveal-all').addEventListener('click', () => {
-    offSeasonState.revealed = offSeasonState.pulled.map(() => true);
-    playSound('ssr');
-    renderOffSeasonGachaCards();
+    const order = offSeasonState.pulled.map((_, i) => i).filter(i => !offSeasonState.revealed[i]);
+    order.forEach((idx, k) => {
+      setTimeout(() => {
+        offSeasonState.revealed[idx] = true;
+        offSeasonState.justRevealed = new Set([idx]);
+        playSound('ssr');
+        renderOffSeasonGachaCards();
+      }, k * 450);
+    });
   });
 
   document.getElementById('btn-off-confirm-pulls').addEventListener('click', () => {

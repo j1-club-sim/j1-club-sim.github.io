@@ -4765,6 +4765,13 @@ let pendingNewGame = null;
 const slotKey = n => `j1_sakatsuku_2026_slot${n}`;
 const slotPrevKey = n => `j1_sakatsuku_2026_slot${n}_prev`;
 
+function cleanPlayerName(name) {
+  if (typeof name !== 'string') return name;
+  // Older saves could bake a youth-category tag (e.g. "(U-18)") into the
+  // player's name itself. A player who has grown past that age is no longer
+  // U-18, so strip the stale tag whenever a save is loaded.
+  return name.replace(/\s*[（(]\s*U-?\s*1[0-9]\s*[)）]\s*$/i, '').trim();
+}
 function parseSaveRaw(raw) {
   if (!raw) return null;
   try {
@@ -4930,6 +4937,7 @@ function loadGame(slotNum) {
     state = data.state;
     state.schedule = generateSchedule();
     Object.values(state.clubs).forEach(c => c.players.forEach(p => {
+      p.name = cleanPlayerName(p.name);
       if (typeof p.morale !== 'number') p.morale = 80;
       if (typeof p.benchStreak !== 'number') p.benchStreak = 0;
       const starTarget = OFFICIAL_STAR_OVR[p.name] || RETURNEE_OVR[p.name];
@@ -4949,8 +4957,9 @@ function loadGame(slotNum) {
       p.wage = Number(Math.max(0.006, (p.ovr - 60) * 0.0013).toFixed(3));
     }));
     if (!Array.isArray(state.loanedOut)) state.loanedOut = [];
-    state.loanedOut.forEach(lo => { if (lo.player) lo.player.price = calcMarketPrice(lo.player.ovr, lo.player.age); });
+    state.loanedOut.forEach(lo => { if (lo.player) { lo.player.name = cleanPlayerName(lo.player.name); lo.player.price = calcMarketPrice(lo.player.ovr, lo.player.age); } });
     if (!Array.isArray(state.youthTeam)) state.youthTeam = seedYouthTeam();
+    state.youthTeam.forEach(p => { p.name = cleanPlayerName(p.name); });
     if (!Array.isArray(state.usedLegendYouth)) state.usedLegendYouth = [];
     state.seasonCount = seasonCountFromLabel(state.season);
     if (!Array.isArray(state.activeEffects)) state.activeEffects = [];

@@ -1373,6 +1373,12 @@
           <h2 class="text-base font-extrabold text-white mb-3">クラブ施設投資（Lv.1〜Lv.10）</h2>
           <div id="facility-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
         </div>
+
+        <div class="glass-card rounded-2xl p-5">
+          <h2 class="text-base font-extrabold text-white mb-2">スタッフ（実名のおすすめ候補つき）</h2>
+          <p class="text-xs text-slate-400 mb-3">Jリーグゆかりの実名スタッフを招聘できます。評価4以上のスタッフは他クラブから引き抜きのオファーが来ることもあります。</p>
+          <div id="staff-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-4"></div>
+        </div>
       </section>
 
       <!-- TAB: TRANSFER & SCOUT -->
@@ -3383,6 +3389,31 @@ function makeYouthPlayer(name, pos, age, ovr, opts = {}) {
   };
 }
 
+// Staff: real-name coaches from the J.League world. Each role gives a
+// passive bonus while filled; top-rated staff can be poached by rivals.
+const STAFF_ROLES = {
+  head: { label: 'ヘッドコーチ', effect: '特訓の効果アップ（評価4以上）' },
+  dev: { label: '育成コーチ', effect: 'ユースの成長アップ（評価4以上）' },
+  gk: { label: 'GKコーチ', effect: 'チーム守備アップ（評価4以上）' }
+};
+const STAFF_POOL = [
+  { name: '鬼木達', role: 'head', from: '前・鹿島アントラーズ監督', rating: 5, fee: 1.2 },
+  { name: '大岩剛', role: 'head', from: '前・U-23日本代表監督', rating: 5, fee: 1.1 },
+  { name: '吉田孝行', role: 'head', from: 'ヴィッセル神戸監督', rating: 4, fee: 0.9 },
+  { name: '黒田剛', role: 'head', from: 'FC町田ゼルビア監督', rating: 4, fee: 0.8 },
+  { name: 'ミヒャエル・スキッベ', role: 'head', from: '前・サンフレッチェ広島監督', rating: 4, fee: 0.9 },
+  { name: '長谷部誠', role: 'dev', from: 'フランクフルトU-21監督', rating: 5, fee: 1.0 },
+  { name: '遠藤保仁', role: 'dev', from: 'ガンバ大阪コーチ', rating: 4, fee: 0.7 },
+  { name: '中村憲剛', role: 'dev', from: '川崎フロンターレ コーチ', rating: 4, fee: 0.7 },
+  { name: '内田篤人', role: 'dev', from: '元日本代表', rating: 3, fee: 0.5 },
+  { name: '川口能活', role: 'gk', from: '元日本代表GKコーチ', rating: 5, fee: 0.9 },
+  { name: '楢崎正剛', role: 'gk', from: '名古屋グランパスGKコーチ', rating: 4, fee: 0.7 },
+  { name: '下田崇', role: 'gk', from: '元日本代表GKコーチ', rating: 4, fee: 0.6 }
+];
+function staffRating(role) {
+  return state && state.staff && state.staff[role] ? state.staff[role].rating : 0;
+}
+
 // Reincarnation registry: when a notable player (OVR 76+) retires, he is
 // remembered here and returns as a youngster a few seasons later.
 function registerReincarnation(p) {
@@ -3741,6 +3772,13 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
   if (ownedStars.length) allCandidates.push('europe', 'domestic_offer');
   if (uc.players.some(p => !p.isLoan && !p.isType2 && p.ovr >= 72 && ((p.benchStreak || 0) >= 3 || (p.morale ?? 80) <= 55 || (p.age <= 25 && p.ovr >= 80 && !p.starter)))) allCandidates.push('transfer_request');
   if (state.funds >= 2.5) allCandidates.push('returnee');
+  if (state.staff && Object.values(state.staff).some(x => x && x.rating >= 4)) allCandidates.push('staff_poach');
+  {
+    const tt = state.titles || { league: 0, cup: 0, acl: 0, cwc: 0 };
+    const titleCount = (tt.league || 0) + (tt.cup || 0) + (tt.acl || 0) + (tt.cwc || 0);
+    const myRankNow = getSortedStandings().findIndex(c => c.id === state.userClubId) + 1;
+    if (!state.pendingClubSwitch && (titleCount >= 1 || (myRankNow > 0 && myRankNow <= 2 && state.round >= 30))) allCandidates.push('manager_offer');
+  }
   // Real-life events: family matters, homesickness, dressing-room friction.
   const familyPlayers = uc.players.filter(p => p.age >= 25 && !p.isType2);
   const foreignPlayers = uc.players.filter(p => p.name.includes('・') || /^[ァ-ヶー]+$/.test(p.name));
@@ -3759,7 +3797,8 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
   if (state.funds >= 2) allCandidates.push('repair_bill');
   if (stars.length && state.funds >= 0.6) allCandidates.push('ace_bonus');
   if ((state.seasonCount || 1) >= 4 && state.funds >= 10 && (state.facilities.stadium || 1) < 10) allCandidates.push('stadium_move');
-  if (tiredList.length || starters.length) allCandidates.push('slump');
+  const slumpCands = uc.players.filter(p => !p.isLoan && ((p.fatigue || 0) >= 55 || (p.morale ?? 80) <= 55));
+  if (slumpCands.length) allCandidates.push('slump');
   if (scorers.length || stars.length) allCandidates.push('salary');
 
   const categoryMap = {
@@ -4282,7 +4321,8 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
   }
 
   if (type === 'slump') {
-    const p = tiredList.length ? tiredList[0] : starters[Math.floor(Math.random() * starters.length)];
+    const p = [...uc.players].filter(x => !x.isLoan && ((x.fatigue || 0) >= 55 || (x.morale ?? 80) <= 55)).sort((a, b) => (b.fatigue || 0) - (a.fatigue || 0))[0];
+    if (!p) return false;
     showEventCinema({
       theme: 'alert',
       badge: 'CONDITION｜コンディション＆スランプ相談',
@@ -5430,6 +5470,132 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     return true;
   }
 
+  if (type === 'staff_poach') {
+    const filled = Object.entries(state.staff || {}).filter(([, v]) => v && v.rating >= 4).sort((a, b) => b[1].rating - a[1].rating);
+    if (!filled.length) return false;
+    const [role, st] = filled[Math.floor(Math.random() * filled.length)];
+    const others = Object.values(state.clubs).filter(c => c.id !== state.userClubId).sort((a, b) => (b.funds || 0) - (a.funds || 0)).slice(0, 8);
+    const poacher = others[Math.floor(Math.random() * others.length)];
+    if (!poacher) return false;
+    showEventCinema({
+      theme: 'press',
+      badge: 'STAFF｜スタッフ引き抜きオファー',
+      stamp: '移籍の噂',
+      visualHTML: '🧑‍🏫',
+      subtitle: `${uc.name} ${STAFF_ROLES[role].label}`,
+      title: `${poacher.name}が${st.name}の引き抜きを画策`,
+      dialogue: `「${poacher.name}が、うちの${STAFF_ROLES[role].label}・${st.name}（${st.from}）に破格の条件でオファーを出したようです。本人も心が揺れている様子。どう対応しますか。」`,
+      chips: [`${STAFF_ROLES[role].label} ${st.name}`, `評価 ${'★'.repeat(st.rating)}`, `クラブ資金 ¥${state.funds.toFixed(1)}億`],
+      actions: [
+        {
+          label: 'ボーナス¥0.3億を払って慰留する',
+          primary: true,
+          onClick: () => {
+            if (state.funds < 0.3) return showToast('資金が不足しています', 'rose');
+            state.funds = Number((state.funds - 0.3).toFixed(2));
+            state.news.unshift(`🧑‍🏫 ${poacher.short}からの引き抜きを退け、${st.name}を慰留`);
+            saveGame(false); renderAll();
+            showToast(`${st.name}が残留を決めました`, 'emerald');
+          }
+        },
+        {
+          label: '違約金¥0.8億を受け取って放出する',
+          onClick: () => {
+            state.funds = Number((state.funds + 0.8).toFixed(2));
+            state.staff[role] = null;
+            state.news.unshift(`🧑‍🏫 ${st.name}が${poacher.short}へ移籍（違約金¥0.8億）`);
+            saveGame(false); renderAll();
+            showToast(`${st.name}が移籍しました`, 'emerald');
+          }
+        },
+        {
+          label: 'オファーを断る（スタッフは残留）',
+          onClick: () => {
+            state.news.unshift(`🧑‍🏫 ${poacher.short}の${st.name}引き抜きオファーを断った`);
+            saveGame(false); renderAll();
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'manager_offer') {
+    const mgr = state.managerName || 'あなた';
+    if (!state.ntManager && Math.random() < 0.5) {
+      showEventCinema({
+        theme: 'national',
+        badge: 'NATIONAL TEAM｜日本代表監督オファー',
+        stamp: '代表監督就任要請',
+        visualHTML: '🇯🇵',
+        subtitle: `日本サッカー協会`,
+        title: `${mgr}監督に、日本代表監督への就任オファー`,
+        dialogue: `「あなたの手腕を高く評価しています。クラブとの兼任で、日本代表監督に就任していただけませんか。」協会からの正式な要請です。受けるかどうかは、あなたの決断次第です。`,
+        chips: [`就任報酬 ¥1.0億`, `支持率 +6`, `クラブ監督と兼任`],
+        actions: [
+          {
+            label: '日本代表監督に就任する（兼任）',
+            primary: true,
+            onClick: () => {
+              state.ntManager = true;
+              state.funds = Number((state.funds + 1.0).toFixed(2));
+              state.fanSupport = Math.min(100, state.fanSupport + 6);
+              state.news.unshift(`🇯🇵 ${mgr}監督が日本代表監督に就任（${uc.short}との兼任）！報酬¥1億`);
+              saveGame(false); renderAll();
+              showToast('日本代表監督に就任しました！', 'emerald');
+            }
+          },
+          {
+            label: 'クラブに専念するため辞退する',
+            onClick: () => {
+              state.fanSupport = Math.min(100, state.fanSupport + 2);
+              state.news.unshift(`🇯🇵 ${mgr}監督は日本代表監督オファーを辞退し、${uc.short}に専念`);
+              saveGame(false); renderAll();
+            }
+          }
+        ]
+      });
+      return true;
+    }
+    const others = Object.values(state.clubs).filter(c => c.id !== state.userClubId).sort((a, b) => (b.funds || 0) - (a.funds || 0)).slice(0, 6);
+    const offerClub = others[Math.floor(Math.random() * others.length)];
+    if (!offerClub) return false;
+    showEventCinema({
+      theme: 'press',
+      badge: 'MANAGER｜監督へのオファー',
+      stamp: '引き抜きオファー',
+      visualHTML: '💼',
+      subtitle: `${offerClub.name} フロント`,
+      title: `${offerClub.name}が${mgr}監督の招聘を画策`,
+      dialogue: `「来シーズンから、うちの監督に就任していただきたい。」${offerClub.name}から正式なオファーが届きました。受ければ来季から${offerClub.short}を率いることになります。今のクラブへの愛着と、新たな挑戦。どうしますか。`,
+      chips: [`オファー元 ${offerClub.name}`, `就任は来シーズンから`, `現在の所属 ${uc.name}`],
+      actions: [
+        {
+          label: `来季から${offerClub.short}の監督に就任する`,
+          primary: true,
+          onClick: () => {
+            state.pendingClubSwitch = offerClub.id;
+            state.fanSupport = Math.min(100, state.fanSupport + 2);
+            state.news.unshift(`💼 ${mgr}監督が来季から${offerClub.short}の監督に就任することが内定`);
+            saveGame(false); renderAll();
+            showToast(`来季から${offerClub.short}を率います`, 'emerald');
+          }
+        },
+        {
+          label: 'オファーを断り、今のクラブに残る（慰留ボーナス¥0.5億）',
+          onClick: () => {
+            state.funds = Number((state.funds + 0.5).toFixed(2));
+            state.fanSupport = Math.min(100, state.fanSupport + 3);
+            state.news.unshift(`💼 ${mgr}監督は${offerClub.short}のオファーを断り、${uc.short}残留を表明（慰留ボーナス¥0.5億）`);
+            saveGame(false); renderAll();
+            showToast('残留を決めました', 'emerald');
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
   if (type === 'big_friendly') {
     const BIG_A = ['レアル・マドリード', 'FCバルセロナ', 'マンチェスター・シティ', 'バイエルン・ミュンヘン', 'パリ・サンジェルマン'];
     const BIG_B = ['リヴァプールFC', 'アーセナルFC', 'インテル・ミラノ', 'ボルシア・ドルトムント', 'チェルシーFC', 'アトレティコ・マドリード'];
@@ -6053,6 +6219,7 @@ function getTeamStrength(club) {
       if (ef.defBonus) effDef += ef.defBonus;
     });
   }
+  if (state && club.id === state.userClubId && staffRating('gk') >= 4) effDef += staffRating('gk') - 3;
   const fAtk = Math.min(99, atk + effAtk);
   const fDef = Math.min(99, def + effDef);
   return { atk: fAtk, mid, def: fDef, ovr: Math.round((fAtk + mid + fDef) / 3) };
@@ -7435,7 +7602,7 @@ function renderTrainingTab(uc) {
     if (state.funds < 0.3) return showToast('資金が不足しています', 'rose');
     state.funds = Number((state.funds - 0.3).toFixed(2));
     p.trainStamp = stamp;
-    const gain = p.age <= 23 ? 2 : 1;
+    const gain = (p.age <= 23 ? 2 : 1) + (staffRating('head') >= 4 ? 1 : 0);
     if (p.pos === 'FW') p.atk = Math.min(97, p.atk + gain);
     else if (p.pos === 'MF') p.pas = Math.min(97, p.pas + gain);
     else p.def = Math.min(97, p.def + gain);
@@ -7469,6 +7636,58 @@ function renderClubTab(uc) {
     playSound('click'); renderClubTab(uc);
     showToast('スポンサー契約を切り替えました', 'emerald');
   }));
+
+  const staffEl = document.getElementById('staff-grid');
+  if (staffEl) {
+    if (!state.staff) state.staff = { head: null, dev: null, gk: null };
+    staffEl.innerHTML = Object.entries(STAFF_ROLES).map(([role, meta]) => {
+      const cur = state.staff[role];
+      const pool = STAFF_POOL.filter(x => x.role === role && (!cur || x.name !== cur.name));
+      const rot = (state.seasonCount || 1) % Math.max(1, pool.length);
+      const cands = pool.slice(rot).concat(pool.slice(0, rot)).slice(0, 2);
+      return `
+      <div class="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800">
+        <div class="text-xs font-black text-slate-300">${meta.label}</div>
+        <div class="text-[10px] text-slate-500 mt-0.5">${meta.effect}</div>
+        <div class="mt-2 p-2 rounded-lg ${cur ? 'bg-indigo-500/15 border border-indigo-400/40' : 'bg-slate-900 border border-slate-800'}">
+          ${cur ? `<div class="text-sm font-black text-white">${cur.name} <span class="text-amber-300 text-xs">${'★'.repeat(cur.rating)}</span></div><div class="text-[10px] text-slate-400">${cur.from}</div>
+          <button data-staff-fire="${role}" class="mt-1.5 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-300">解任する</button>`
+          : '<div class="text-xs text-slate-500 font-bold">未配置</div>'}
+        </div>
+        <div class="mt-2 space-y-1.5">
+          ${cands.map(c => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-900/80 border border-slate-800">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-white truncate">${c.name} <span class="text-amber-300">${'★'.repeat(c.rating)}</span></div>
+              <div class="text-[10px] text-slate-500 truncate">${c.from}</div>
+            </div>
+            <button data-staff-hire="${c.name}" class="px-2 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold shrink-0">招聘 ¥${c.fee.toFixed(1)}億</button>
+          </div>`).join('')}
+        </div>
+      </div>`;
+    }).join('');
+    staffEl.querySelectorAll('[data-staff-hire]').forEach(b => b.addEventListener('click', () => {
+      const c = STAFF_POOL.find(x => x.name === b.dataset.staffHire);
+      if (!c) return;
+      if (state.funds < c.fee) return showToast('資金が不足しています', 'rose');
+      state.funds = Number((state.funds - c.fee).toFixed(2));
+      const prev = state.staff[c.role];
+      state.staff[c.role] = { name: c.name, from: c.from, rating: c.rating };
+      state.news.unshift(`🧑‍🏫 ${STAFF_ROLES[c.role].label}に${c.name}（${c.from}）を招聘${prev ? `（前任：${prev.name}）` : ''}`);
+      saveGame(false);
+      showToast(`${c.name}を${STAFF_ROLES[c.role].label}に招聘しました`, 'emerald');
+      renderAll();
+    }));
+    staffEl.querySelectorAll('[data-staff-fire]').forEach(b => b.addEventListener('click', () => {
+      const role = b.dataset.staffFire;
+      const cur = state.staff[role];
+      if (!cur) return;
+      state.staff[role] = null;
+      state.news.unshift(`🧑‍🏫 ${STAFF_ROLES[role].label}の${cur.name}が退任`);
+      saveGame(false);
+      renderAll();
+    }));
+  }
 
   const facEl = document.getElementById('facility-grid');
   facEl.innerHTML = FACILITIES.map(f => {
@@ -8824,7 +9043,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const graduated = [];
       state.youthTeam = state.youthTeam.filter(yp => {
         yp.age++;
-        const grow = (yp.isLegendYouth || yp.reborn) ? 3 : 2;
+        const grow = ((yp.isLegendYouth || yp.reborn) ? 3 : 2) + (staffRating('dev') >= 4 ? 1 : 0);
         yp.ovr = Math.min(yp.reborn && yp.potential ? yp.potential : 92, yp.ovr + grow);
         ['atk', 'def', 'pas', 'phy'].forEach(k => { yp[k] = Math.min(95, (yp[k] || yp.ovr) + grow); });
         yp.price = calcMarketPrice(yp.ovr, yp.age);
@@ -8904,6 +9123,18 @@ window.addEventListener('DOMContentLoaded', () => {
     if (state.acl) state.news.unshift(`🌏 AFCチャンピオンズリーグに参戦！グループ第1戦は第8節の後に行われる`);
     state.aclQualified = false;
     state.pointsHistory = [{ round: 0, pts: 0 }];
+    // A manager move accepted last season takes effect now: the user takes
+    // over the offering club, with that club's budget and a fresh youth team.
+    // Their staff follow them; scout offers stay open.
+    if (state.pendingClubSwitch && state.clubs[state.pendingClubSwitch] && state.pendingClubSwitch !== state.userClubId) {
+      const nc = state.clubs[state.pendingClubSwitch];
+      const oldShort = state.clubs[state.userClubId].short;
+      state.userClubId = nc.id;
+      state.funds = Number(((nc.funds != null ? nc.funds : 10)).toFixed(2));
+      state.youthTeam = seedYouthTeam();
+      state.news.unshift(`💼 ${state.managerName || '監督'}が${oldShort}を離れ、${nc.short}の監督に就任！新たな挑戦が始まる`);
+      state.pendingClubSwitch = null;
+    }
     state.news.unshift(`🌟 ${nextSeason} 明治安田J1リーグが開幕しました！`);
 
     document.getElementById('screen-offseason').classList.add('hidden');

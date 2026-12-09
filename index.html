@@ -1409,6 +1409,12 @@
           <div id="transfer-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[460px] overflow-y-auto scrollbar-thin pr-1"></div>
         </div>
 
+        <div id="scout-offers-card" class="glass-card rounded-2xl p-5 hidden">
+          <h2 class="text-base font-extrabold text-white mb-2">🔭 スカウト推薦（高校生）</h2>
+          <p class="text-xs text-slate-400 mb-3">スカウト網が見つけた高校生の逸材です。獲得するとユースチームに加入します。シーズンをまたぐと他クラブへ行ってしまいます。</p>
+          <div id="scout-offers" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+
         <div class="glass-card rounded-2xl p-5">
           <h2 class="text-base font-extrabold text-white mb-2">自クラブ選手放出（移籍金獲得）</h2>
           <p class="text-xs text-slate-400 mb-3">現在の登録選手は <span id="sell-count" class="text-slate-100 font-black">-</span> 名です。登録選手が13名以上いる場合、控え選手を他クラブへ売却できます。</p>
@@ -3375,6 +3381,20 @@ function makeYouthPlayer(name, pos, age, ovr, opts = {}) {
     starter: false, isType2: false, isLegendYouth: !!opts.legend,
     roles, role: roles[0]
   };
+}
+
+// Reincarnation registry: when a notable player (OVR 76+) retires, he is
+// remembered here and returns as a youngster a few seasons later.
+function registerReincarnation(p) {
+  if (!state || !p || (p.ovr || 0) < 76) return;
+  if (!Array.isArray(state.reincarnations)) state.reincarnations = [];
+  if (state.reincarnations.some(r => r.name === p.name)) return;
+  const due = (state.seasonCount || 1) + 2 + Math.floor(Math.random() * 2);
+  state.reincarnations.push({ name: p.name, pos: p.pos, role: p.role, peak: p.ovr, due });
+  if (state.reincarnations.length > 40) {
+    state.reincarnations.sort((a, b) => b.peak - a.peak);
+    state.reincarnations.length = 40;
+  }
 }
 
 function seedYouthTeam() {
@@ -5473,6 +5493,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     const retirePlayer = () => {
       const idx = uc.players.findIndex(x => x.uid === p.uid);
       if (idx < 0) return;
+      registerReincarnation(p);
       const wasStarter = p.starter;
       const wasCaptain = uc.captainUid === p.uid;
       uc.players.splice(idx, 1);
@@ -7561,6 +7582,42 @@ function unregisterYouthType2(uid) {
 }
 
 function renderTransferTab(uc) {
+  // Scout-recommended high schoolers (includes reincarnated stars)
+  const soCard = document.getElementById('scout-offers-card');
+  const soEl = document.getElementById('scout-offers');
+  const offers = Array.isArray(state.scoutOffers) ? state.scoutOffers : [];
+  if (soCard && soEl) {
+    soCard.classList.toggle('hidden', offers.length === 0);
+    soEl.innerHTML = offers.map((o, i) => `
+      <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/70 border border-teal-800/60 text-xs">
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded font-bold pos-${o.pos}">${o.pos}</span>
+            <span class="font-bold text-white">${o.name}</span>
+            <span class="px-1 py-0.5 rounded bg-teal-500/20 text-teal-300 text-[9px] font-black">高校生</span>
+          </div>
+          <div class="text-[11px] text-slate-400 mt-1">${o.age}歳 · OVR ${o.ovr} · ポテンシャル ${o.potential}</div>
+        </div>
+        <button data-scout-sign="${i}" class="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-bold transition shrink-0">獲得 ¥${(o.fee || 0.2).toFixed(1)}億</button>
+      </div>`).join('');
+    soEl.querySelectorAll('[data-scout-sign]').forEach(b => b.addEventListener('click', () => {
+      const o = (state.scoutOffers || [])[Number(b.dataset.scoutSign)];
+      if (!o) return;
+      const fee = o.fee || 0.2;
+      if (state.funds < fee) return showToast('資金が不足しています', 'rose');
+      state.funds = Number((state.funds - fee).toFixed(2));
+      if (!Array.isArray(state.youthTeam)) state.youthTeam = [];
+      const yp = makeYouthPlayer(o.name, o.pos, o.age, o.ovr, {});
+      yp.reborn = true; yp.potential = o.potential;
+      yp.originClubId = uc.id; yp.originClubShort = uc.short;
+      state.youthTeam.push(yp);
+      state.scoutOffers.splice(state.scoutOffers.indexOf(o), 1);
+      state.news.unshift(`🔭 スカウト推薦の高校生・${o.name}（${o.age}歳・${o.pos}）がユースに加入！`);
+      saveGame(false);
+      showToast(`${o.name}がユースに加入しました`, 'emerald');
+      renderAll();
+    }));
+  }
   const q = (document.getElementById('tf-search').value || '').trim().toLowerCase();
   const pos = document.getElementById('tf-pos').value;
   const sortBy = document.getElementById('tf-sort').value;
@@ -8719,7 +8776,9 @@ window.addEventListener('DOMContentLoaded', () => {
         p.assists = 0;
         p.fatigue = 5;
         p.benchStreak = 0;
-        if (p.age <= 23) {
+        if (p.reborn && p.potential && p.age <= 24 && p.ovr < p.potential) {
+          p.ovr = Math.min(p.potential, p.ovr + 2);
+        } else if (p.age <= 23) {
           p.ovr = Math.min(95, p.ovr + (Math.random() < 0.65 ? 2 : 1));
         } else if (p.age <= 27 && Math.random() < 0.35) {
           p.ovr = Math.min(95, p.ovr + 1);
@@ -8727,6 +8786,26 @@ window.addEventListener('DOMContentLoaded', () => {
           p.ovr = Math.max(65, p.ovr - 1);
         }
       });
+      // Natural retirement: veterans hang up their boots. The notable ones
+      // enter the reincarnation registry and may return as youngsters.
+      const retireChance = a => a >= 41 ? 1 : a === 40 ? 0.85 : a === 39 ? 0.65 : a === 38 ? 0.45 : a === 37 ? 0.25 : 0;
+      const retiredHere = [];
+      c.players.slice().forEach(p => {
+        if (p.isType2 || p.isLoan) return;
+        const ch = retireChance(p.age);
+        if (ch > 0 && Math.random() < ch && c.players.length > 17) {
+          c.players.splice(c.players.indexOf(p), 1);
+          retiredHere.push(p);
+          registerReincarnation(p);
+        }
+      });
+      if (retiredHere.length && c.id === state.userClubId) {
+        state.news.unshift(`👋 現役引退：${retiredHere.map(p => `${p.name}（${p.age}歳）`).join('、')}がスパイクを脱いだ`);
+        if (c.captainUid && !c.players.some(p => p.uid === c.captainUid)) {
+          const nextCap = [...c.players].sort((a, b) => b.ovr - a.ovr)[0];
+          if (nextCap) c.captainUid = nextCap.uid;
+        }
+      }
       autoPickStarters(c.players, c.formation, c);
     });
     returnedLoans.forEach(({ p, clubShort, grow }) => {
@@ -8745,8 +8824,8 @@ window.addEventListener('DOMContentLoaded', () => {
       const graduated = [];
       state.youthTeam = state.youthTeam.filter(yp => {
         yp.age++;
-        const grow = yp.isLegendYouth ? 3 : 2;
-        yp.ovr = Math.min(92, yp.ovr + grow);
+        const grow = (yp.isLegendYouth || yp.reborn) ? 3 : 2;
+        yp.ovr = Math.min(yp.reborn && yp.potential ? yp.potential : 92, yp.ovr + grow);
         ['atk', 'def', 'pas', 'phy'].forEach(k => { yp[k] = Math.min(95, (yp[k] || yp.ovr) + grow); });
         yp.price = calcMarketPrice(yp.ovr, yp.age);
         if (yp.age >= 19) { graduated.push(yp); return false; }
@@ -8774,6 +8853,45 @@ window.addEventListener('DOMContentLoaded', () => {
         });
         if (joiners.length) state.news.unshift(`🌟 ユースにレジェンド級の逸材が入団！${joiners.map(j => `${j.name}（${j.age}歳・${j.pos}・OVR ${j.ovr}）`).join('、')}が${ucY.short}ユースに加入`);
       }
+    }
+    // Reincarnation arrivals: retired stars return as youngsters. Some
+    // join other clubs directly; others surface as scout-recommended
+    // high schoolers the user can sign into the youth team.
+    if (!Array.isArray(state.reincarnations)) state.reincarnations = [];
+    if (!Array.isArray(state.scoutOffers)) state.scoutOffers = [];
+    {
+      const otherClubs = Object.values(state.clubs).filter(c => c.id !== state.userClubId);
+      const pickOther = () => otherClubs[Math.floor(Math.random() * otherClubs.length)];
+      // Unsigned scout offers from last season move on to other clubs.
+      state.scoutOffers.forEach(o => {
+        const c = pickOther();
+        if (!c) return;
+        const yp = makeYouthPlayer(o.name, o.pos, Math.min(18, o.age + 1), o.ovr + 2, {});
+        yp.reborn = true; yp.potential = o.potential;
+        c.players.push(yp);
+      });
+      state.scoutOffers = [];
+      const dueList = state.reincarnations.filter(r => r.due <= state.seasonCount);
+      state.reincarnations = state.reincarnations.filter(r => r.due > state.seasonCount);
+      dueList.forEach(r => {
+        const taken = Object.values(state.clubs).some(c => c.players.some(p => p.name === r.name))
+          || (state.youthTeam || []).some(p => p.name === r.name)
+          || state.scoutOffers.some(o => o.name === r.name);
+        if (taken) return;
+        const age = 16 + Math.floor(Math.random() * 2);
+        const ovr = Math.round(58 + (r.peak - 58) * 0.25 + Math.random() * 4);
+        if (Math.random() < 0.45) {
+          state.scoutOffers.push({ name: r.name, pos: r.pos, role: r.role, age, ovr, potential: r.peak, fee: 0.2 });
+          state.news.unshift(`🔭 スカウト推薦：高校生の${r.name}（${age}歳・${r.pos}）がリストアップ！引退した名選手の転生と評判です（移籍タブから獲得可能）`);
+        } else {
+          const c = pickOther();
+          if (!c) return;
+          const yp = makeYouthPlayer(r.name, r.pos, age, ovr, {});
+          yp.reborn = true; yp.potential = r.peak;
+          c.players.push(yp);
+          state.news.unshift(`🔄 ${r.name}が若手として転生！${c.short}に${age}歳で加入（全盛期OVR ${r.peak}の再来なるか）`);
+        }
+      });
     }
     state.round = 1;
     state.clubhouseInspectedRound = 0;

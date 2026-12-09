@@ -3008,6 +3008,7 @@ function startPreSeasonNegotiationCinema(player, club) {
         renderStep3Negotiation();
         setTimeout(() => {
           showEventCinema({
+            image: 'assets/club_office.webp',
             theme: 'sign',
             badge: 'DEAL DONE｜完全移籍合意',
             stamp: '獲得成立!!',
@@ -3034,6 +3035,7 @@ function startPreSeasonNegotiationCinema(player, club) {
           renderStep3Negotiation();
           setTimeout(() => {
             showEventCinema({
+            image: 'assets/club_office.webp',
               theme: 'sign',
               badge: 'DEAL DONE｜減額交渉大成功',
               stamp: '交渉成功!!',
@@ -3048,6 +3050,7 @@ function startPreSeasonNegotiationCinema(player, club) {
         } else {
           setTimeout(() => {
             showEventCinema({
+            image: 'assets/club_office.webp',
               theme: 'alert',
               badge: 'NEGOTIATION FAILED｜交渉決裂',
               stamp: '破談',
@@ -3075,6 +3078,7 @@ function startPreSeasonNegotiationCinema(player, club) {
           renderStep3Negotiation();
           setTimeout(() => {
             showEventCinema({
+            image: 'assets/club_office.webp',
               theme: 'sign',
               badge: 'LOAN DEAL｜期限付き移籍合意',
               stamp: 'レンタル成立!!',
@@ -3089,6 +3093,7 @@ function startPreSeasonNegotiationCinema(player, club) {
         } else {
           setTimeout(() => {
             showEventCinema({
+            image: 'assets/club_office.webp',
               theme: 'alert',
               badge: 'LOAN REJECTED｜レンタル交渉見送り',
               stamp: '不成立',
@@ -3119,6 +3124,7 @@ function startPreSeasonNegotiationCinema(player, club) {
   actions.push({ label: '今回は見送る', primary: false });
 
   showEventCinema({
+            image: 'assets/club_office.webp',
     theme: 'sign',
     badge: 'PRE-SEASON NEGOTIATION｜開幕前獲得交渉',
     stamp: '交渉テーブル',
@@ -3162,6 +3168,7 @@ function openPreSeasonTradeCinema(targetPlayer, club) {
           renderStep3Negotiation();
           setTimeout(() => {
             showEventCinema({
+            image: 'assets/club_office.webp',
               theme: 'sign',
               badge: 'BLOCKBUSTER TRADE｜電撃トレード成立!!',
               stamp: 'トレード成立!!',
@@ -3176,6 +3183,7 @@ function openPreSeasonTradeCinema(targetPlayer, club) {
         } else {
           setTimeout(() => {
             showEventCinema({
+            image: 'assets/club_office.webp',
               theme: 'alert',
               badge: 'TRADE REJECTED｜トレード交渉決裂',
               stamp: '破談',
@@ -3195,6 +3203,7 @@ function openPreSeasonTradeCinema(targetPlayer, club) {
   actions.push({ label: '← 交渉方式の選択へ戻る', primary: false, onClick: () => setTimeout(() => startPreSeasonNegotiationCinema(targetPlayer, club), 100) });
 
   showEventCinema({
+            image: 'assets/club_office.webp',
     theme: 'sign',
     badge: 'PLAYER TRADE｜トレード交換要員を選択',
     stamp: 'トレード案',

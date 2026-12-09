@@ -7808,14 +7808,14 @@ function toggleNtSquad(name) {
   }
   data.announced = false;
   saveGame(false);
-  renderNtTab(getUserClub());
+  renderNtSquadParts(getUserClub());
 }
 function toggleNtXI(name) {
   const uc = getUserClub();
   const squad = ntSelectedSquad(uc);
   const byName = new Map(squad.map(p => [p.name, p]));
   const i = state.ntXI.indexOf(name);
-  if (i >= 0) { state.ntXI.splice(i, 1); saveGame(false); renderNtTab(uc); return; }
+  if (i >= 0) { state.ntXI.splice(i, 1); saveGame(false); renderNtSquadParts(uc); return; }
   if (state.ntXI.length >= 11) { showToast('スタメンは11名までです'); return; }
   const me = byName.get(name);
   if (!me) return;
@@ -7823,7 +7823,7 @@ function toggleNtXI(name) {
   const cnt = state.ntXI.filter(n => byName.get(n) && byName.get(n).pos === me.pos).length;
   if (cnt >= caps[me.pos]) { showToast(me.pos + 'のスタメン枠がいっぱいです'); return; }
   state.ntXI.push(name);
-  saveGame(false); renderNtTab(uc);
+  saveGame(false); renderNtSquadParts(uc);
 }
 function pickNtXIFrom(squad) {
   const xi = { GK: [], DF: [], MF: [], FW: [] };
@@ -7922,77 +7922,143 @@ function ntResultCinema(opp, r, label, outcomeText, extraChips) {
   });
   return outcome;
 }
-function renderNtTab(uc) {
-  const data = ntSeasonData();
+function ntOvrBadge(ovr) {
+  const cls = ovr >= 88 ? 'bg-amber-500/90 text-slate-950' : ovr >= 83 ? 'bg-sky-600/90 text-white' : ovr >= 78 ? 'bg-slate-600/90 text-white' : 'bg-slate-700/90 text-slate-300';
+  return '<span class="inline-flex items-center justify-center min-w-[30px] px-1 py-0.5 rounded text-[11px] font-black ' + cls + '">' + ovr + '</span>';
+}
+function ntPosBadge(pos) {
+  const cls = { GK: 'text-amber-300 border-amber-700/60', DF: 'text-sky-300 border-sky-700/60', MF: 'text-emerald-300 border-emerald-700/60', FW: 'text-rose-300 border-rose-700/60' }[pos];
+  return '<span class="inline-flex items-center justify-center w-8 px-1 py-0.5 rounded border bg-slate-800/80 text-[10px] font-black ' + cls + '">' + pos + '</span>';
+}
+function renderNtStaff(uc) {
   const staffEl = document.getElementById('nt-staff');
-  if (staffEl) {
-    let html = '<div class="flex flex-wrap gap-2 text-xs"><span class="px-2 py-1 rounded bg-slate-800/80 border border-slate-700">監督：' + state.managerName + '（兼任）</span>' + (state.ntStaff.head ? '<span class="px-2 py-1 rounded bg-slate-800/80 border border-slate-700">代表チーム戦力補正 +' + ntTeamBonus().toFixed(1) + '</span>' : '') + '</div>';
-    NT_STAFF_ROLES.forEach(([role, label]) => {
-      const cur = state.ntStaff[role];
-      html += '<div class="rounded-xl bg-slate-900/60 border border-slate-800 p-3"><div class="flex items-center justify-between gap-2 flex-wrap"><span class="text-sm font-bold text-white">' + label + '</span>' + (cur ? '<span class="text-xs text-slate-300">' + cur.name + '（' + cur.from + '／評価' + '★'.repeat(cur.rating) + '）</span><button data-nt-fire="' + role + '" class="px-2 py-1 rounded bg-slate-800 text-[11px] text-rose-300">退任</button>' : '<span class="text-xs text-slate-500">未任命</span>') + '</div>';
-      if (!cur) {
-        const cands = ntStaffCandidates(role);
-        html += cands.length ? '<div class="flex flex-wrap gap-2 mt-2">' + cands.map(c => '<button data-nt-hire="' + role + '|' + c.name + '" class="px-2.5 py-1.5 rounded-lg bg-sky-900/70 border border-sky-700 text-[11px] text-sky-100">' + c.name + '（' + c.from + '／' + '★'.repeat(c.rating) + (c.world ? '／オファー ¥' + c.fee.toFixed(1) + '億' : '') + '）</button>').join('') + '</div>' : '<p class="text-[11px] text-slate-500 mt-2">候補はいません（選手として所属中の人は選べません）。</p>';
+  if (!staffEl) return;
+  let html = '<div class="flex flex-wrap gap-2 text-xs"><span class="px-2 py-1 rounded bg-slate-800/80 border border-slate-700">監督：' + state.managerName + '（兼任）</span>' + (state.ntStaff.head ? '<span class="px-2 py-1 rounded bg-slate-800/80 border border-slate-700">代表チーム戦力補正 +' + ntTeamBonus().toFixed(1) + '</span>' : '') + '</div>';
+  NT_STAFF_ROLES.forEach(([role, label]) => {
+    const cur = state.ntStaff[role];
+    html += '<div class="rounded-xl bg-slate-900/60 border border-slate-800 px-3 py-2.5"><div class="flex items-center gap-2 flex-wrap">';
+    html += '<span class="text-sm font-bold text-white w-[92px] shrink-0">' + label + '</span>';
+    if (cur) {
+      html += '<span class="text-xs text-slate-200 flex-1">' + cur.name + '（' + cur.from + '／評価' + '★'.repeat(cur.rating) + '）</span>'
+        + '<button data-nt-fire="' + role + '" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] text-rose-300 shrink-0">退任</button>';
+    } else {
+      const cands = ntStaffCandidates(role);
+      if (cands.length) {
+        html += '<select id="nt-staff-sel-' + role + '" class="flex-1 min-w-[170px] px-2 py-2 rounded-lg bg-slate-800 border border-slate-600 text-xs text-white">'
+          + cands.map(c => '<option value="' + c.name + '">' + c.name + '（' + c.from + '／' + '★'.repeat(c.rating) + (c.world ? '／オファー ¥' + c.fee.toFixed(1) + '億' : '') + '）</option>').join('')
+          + '</select>'
+          + '<button data-nt-hirebtn="' + role + '" class="px-3 py-2 rounded-lg bg-sky-700 hover:bg-sky-600 text-[11px] font-bold text-white shrink-0">任命する</button>';
+      } else {
+        html += '<span class="text-xs text-slate-500">候補はいません（選手として所属中の人は選べません）</span>';
       }
-      html += '</div>';
-    });
-    staffEl.innerHTML = html;
-    staffEl.querySelectorAll('[data-nt-hire]').forEach(b => b.addEventListener('click', () => { const parts = b.dataset.ntHire.split('|'); hireNtStaff(parts[0], parts[1]); }));
-    staffEl.querySelectorAll('[data-nt-fire]').forEach(b => b.addEventListener('click', () => fireNtStaff(b.dataset.ntFire)));
-  }
-  const squadEl = document.getElementById('nt-squad');
-  if (squadEl) {
-    const squad = ntSelectedSquad(uc);
-    const counts = { GK: 0, DF: 0, MF: 0, FW: 0 };
-    squad.forEach(p => counts[p.pos]++);
-    const xiNames = new Set(state.ntXI);
-    let html = '<div class="flex flex-wrap items-center gap-2 text-xs">'
-      + '<span class="px-2 py-1 rounded bg-slate-800/80 border border-slate-700">選考中 ' + squad.length + '／26名（GK' + counts.GK + ' DF' + counts.DF + ' MF' + counts.MF + ' FW' + counts.FW + '）</span>'
-      + '<span class="px-2 py-1 rounded ' + (data.announced ? 'bg-emerald-900/60 border border-emerald-700 text-emerald-200' : 'bg-slate-800/80 border border-slate-700') + '">' + (data.announced ? '発表済み' : '未発表') + '</span>'
-      + '<button id="nt-btn-auto" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-100">おすすめ26名を自動選出</button>'
-      + '<button id="nt-btn-announce" class="px-3 py-1.5 rounded-lg bg-amber-600/80 border border-amber-400 text-white font-bold"' + (squad.length < 18 ? ' disabled style="opacity:.45"' : '') + '>📣 代表メンバー発表</button>'
-      + (squad.length ? '<button id="nt-btn-clear" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-rose-300">選考を全解除</button>' : '')
-      + '</div>';
-    if (squad.length) {
-      html += '<div class="space-y-1.5">' + ['GK', 'DF', 'MF', 'FW'].map(pos => {
+    }
+    html += '</div></div>';
+  });
+  staffEl.innerHTML = html;
+  staffEl.querySelectorAll('[data-nt-fire]').forEach(b => b.addEventListener('click', () => fireNtStaff(b.dataset.ntFire)));
+  staffEl.querySelectorAll('[data-nt-hirebtn]').forEach(b => b.addEventListener('click', () => {
+    const sel = document.getElementById('nt-staff-sel-' + b.dataset.ntHirebtn);
+    if (sel && sel.value) hireNtStaff(b.dataset.ntHirebtn, sel.value);
+  }));
+}
+function renderNtSquadParts(uc) {
+  const headEl = document.getElementById('nt-squad-head');
+  if (!headEl) { renderNtTab(uc); return; }
+  const data = ntSeasonData();
+  const squad = ntSelectedSquad(uc);
+  const counts = { GK: 0, DF: 0, MF: 0, FW: 0 };
+  squad.forEach(p => counts[p.pos]++);
+  headEl.innerHTML = '<div class="flex flex-wrap items-center gap-2 text-xs">'
+    + '<span class="px-2 py-1 rounded bg-slate-800/80 border border-slate-700">選考中 <b class="text-white">' + squad.length + '／26名</b>（GK' + counts.GK + ' DF' + counts.DF + ' MF' + counts.MF + ' FW' + counts.FW + '）</span>'
+    + '<span class="px-2 py-1 rounded ' + (data.announced ? 'bg-emerald-900/60 border border-emerald-700 text-emerald-200' : 'bg-slate-800/80 border border-slate-700') + '">' + (data.announced ? '発表済み' : '未発表') + '</span>'
+    + '<span class="flex-1"></span>'
+    + '<button id="nt-btn-auto" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-100">おすすめ26名を自動選出</button>'
+    + '<button id="nt-btn-announce" class="px-3 py-1.5 rounded-lg bg-amber-600/80 border border-amber-400 text-white font-bold"' + (squad.length < 18 ? ' disabled style="opacity:.45"' : '') + '>📣 代表メンバー発表</button>'
+    + (squad.length ? '<button id="nt-btn-clear" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-rose-300">全解除</button>' : '')
+    + '</div>';
+  const ab = document.getElementById('nt-btn-auto');
+  if (ab) ab.addEventListener('click', () => {
+    const top = ntCandidatePool(uc).sort((a, b) => b.ovr - a.ovr);
+    const picked = [];
+    [['GK', 3], ['DF', 9], ['MF', 9], ['FW', 5]].forEach(([pos, n]) => picked.push(...top.filter(p => p.pos === pos).slice(0, n)));
+    state.ntSquadNames = picked.map(p => p.name);
+    state.ntXI = [];
+    ntSeasonData().announced = false;
+    saveGame(false); renderNtSquadParts(uc);
+  });
+  const an = document.getElementById('nt-btn-announce');
+  if (an) an.addEventListener('click', announceNtSquad);
+  const cl = document.getElementById('nt-btn-clear');
+  if (cl) cl.addEventListener('click', () => { state.ntSquadNames = []; state.ntXI = []; ntSeasonData().announced = false; saveGame(false); renderNtSquadParts(uc); });
+  // Selected squad panel
+  const selEl = document.getElementById('nt-selected');
+  const xiNames = new Set(state.ntXI);
+  if (selEl) {
+    if (!squad.length) {
+      selEl.innerHTML = '<p class="text-xs text-slate-500 px-1 py-2">まだ誰も選んでいません。下の候補リストから選んでください。</p>';
+    } else {
+      selEl.innerHTML = '<div class="grid grid-cols-1 md:grid-cols-2 gap-2">' + ['GK', 'DF', 'MF', 'FW'].map(pos => {
         const members = squad.filter(p => p.pos === pos).sort((a, b) => b.ovr - a.ovr);
         if (!members.length) return '';
-        return '<div><div class="text-[11px] font-bold text-slate-400 mb-1">' + pos + '</div><div class="flex flex-wrap gap-1.5">' + members.map(p => '<span class="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] border ' + (xiNames.has(p.name) ? 'bg-sky-900/80 border-sky-400 text-sky-100' : 'bg-slate-800/80 border-slate-700 text-slate-200') + '">' + p.name + '（' + p.club + '／' + p.age + '歳／' + p.ovr + '）' + (p.fromUserClub ? ' <span class="text-amber-300">自クラブ</span>' : '') + '<button data-nt-xi="' + p.name + '" class="px-1 rounded ' + (xiNames.has(p.name) ? 'bg-sky-600 text-white' : 'bg-slate-700 text-slate-200') + '">' + (xiNames.has(p.name) ? 'スタメン' : '先発に') + '</button><button data-nt-out="' + p.name + '" class="px-1 rounded bg-slate-700 text-rose-300">外す</button></span>').join('') + '</div></div>';
+        return '<div class="rounded-xl bg-slate-900/60 border border-slate-800 overflow-hidden"><div class="px-2.5 py-1.5 text-[11px] font-black text-slate-300 bg-slate-800/50 border-b border-slate-800">' + pos + '（' + members.length + '名）</div>'
+          + members.map(p => '<div class="flex items-center gap-2 px-2.5 py-1.5 border-b border-slate-800/50 last:border-0">'
+            + ntOvrBadge(p.ovr)
+            + '<span class="flex-1 min-w-0"><span class="block text-xs font-bold text-white truncate">' + p.name + (p.fromUserClub ? ' <span class="text-amber-300 text-[10px]">自クラブ</span>' : '') + '</span><span class="block text-[10px] text-slate-400 truncate">' + p.club + '／' + p.age + '歳</span></span>'
+            + '<button data-nt-xi="' + p.name + '" class="px-2 py-1 rounded text-[10px] font-bold shrink-0 ' + (xiNames.has(p.name) ? 'bg-sky-600 text-white' : 'bg-slate-800 border border-slate-600 text-slate-300') + '">' + (xiNames.has(p.name) ? '★ 先発' : '先発に') + '</button>'
+            + '<button data-nt-out="' + p.name + '" class="px-1.5 py-1 rounded bg-slate-800 border border-slate-700 text-rose-300 text-[10px] shrink-0">✕</button>'
+            + '</div>').join('') + '</div>';
       }).join('') + '</div>'
-      + '<p class="text-[11px] text-slate-500">スタメン指定 ' + state.ntXI.length + '／11名。指定が11名に満たない、または形が崩れている場合は自動選出されます。</p>';
-    } else {
-      html += '<p class="text-xs text-slate-500">まだ誰も選んでいません。下の候補から選んでください。</p>';
+      + '<p class="text-[11px] text-slate-500 mt-1.5">スタメン指定 ' + state.ntXI.length + '／11名。指定が11名に満たない、または形が崩れている場合は自動選出されます。</p>';
+      selEl.querySelectorAll('[data-nt-out]').forEach(b => b.addEventListener('click', () => toggleNtSquad(b.dataset.ntOut)));
+      selEl.querySelectorAll('[data-nt-xi]').forEach(b => b.addEventListener('click', () => toggleNtXI(b.dataset.ntXi)));
     }
-    const pool = ntCandidatePool(uc);
-    const selSet = new Set(state.ntSquadNames);
-    const filtered = pool.filter(p => (ntUiFilter.pos === 'ALL' || p.pos === ntUiFilter.pos) && (!ntUiFilter.q || p.name.includes(ntUiFilter.q))).sort((a, b) => b.ovr - a.ovr).slice(0, 80);
-    html += '<div class="flex flex-wrap items-center gap-2 pt-1">'
-      + '<span class="text-xs font-bold text-slate-300">候補 ' + pool.length + '名</span>'
-      + ['ALL', 'GK', 'DF', 'MF', 'FW'].map(pos => '<button data-nt-filter="' + pos + '" class="px-2 py-1 rounded text-[11px] ' + (ntUiFilter.pos === pos ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300 border border-slate-700') + '">' + (pos === 'ALL' ? '全員' : pos) + '</button>').join('')
-      + '<input id="nt-search" type="text" placeholder="名前で検索" value="' + ntUiFilter.q + '" class="px-2 py-1.5 rounded bg-slate-800 border border-slate-700 text-xs text-white w-36">'
+  }
+  renderNtCandList(uc);
+}
+function renderNtCandList(uc) {
+  const listEl = document.getElementById('nt-cand-list');
+  if (!listEl) return;
+  const pool = ntCandidatePool(uc);
+  const selSet = new Set(state.ntSquadNames);
+  const filtered = pool.filter(p => (ntUiFilter.pos === 'ALL' || p.pos === ntUiFilter.pos) && (!ntUiFilter.q || p.name.includes(ntUiFilter.q))).sort((a, b) => b.ovr - a.ovr);
+  const shown = filtered.slice(0, 120);
+  const cntEl = document.getElementById('nt-cand-count');
+  if (cntEl) cntEl.textContent = '候補 ' + pool.length + '名中 ' + shown.length + '名を表示';
+  listEl.innerHTML = shown.length ? shown.map(p => {
+    const sel = selSet.has(p.name);
+    return '<button data-nt-toggle="' + p.name + '" class="w-full flex items-center gap-2 px-2.5 py-[7px] text-left transition ' + (sel ? 'bg-emerald-950/70 hover:bg-emerald-900/50' : 'hover:bg-slate-800/60') + '">'
+      + ntPosBadge(p.pos) + ntOvrBadge(p.ovr)
+      + '<span class="flex-1 min-w-0"><span class="text-xs font-bold ' + (sel ? 'text-emerald-100' : 'text-white') + ' truncate inline-block max-w-full align-middle">' + p.name + '</span>'
+      + (NT_REGULARS.includes(p.name) ? ' <span class="text-[9px] px-1 py-px rounded bg-sky-900/80 border border-sky-700 text-sky-200 align-middle">常連</span>' : '')
+      + (p.fromUserClub ? ' <span class="text-[9px] px-1 py-px rounded bg-amber-900/80 border border-amber-700 text-amber-200 align-middle">自クラブ</span>' : '')
+      + '<span class="block text-[10px] text-slate-400 truncate">' + p.club + '／' + p.age + '歳</span></span>'
+      + '<span class="text-[11px] font-black shrink-0 ' + (sel ? 'text-emerald-300' : 'text-slate-400') + '">' + (sel ? '✓ 選択中' : '＋ 追加') + '</span>'
+      + '</button>';
+  }).join('') : '<p class="text-xs text-slate-500 px-3 py-3">該当する選手がいません。</p>';
+  listEl.querySelectorAll('[data-nt-toggle]').forEach(b => b.addEventListener('click', () => toggleNtSquad(b.dataset.ntToggle)));
+}
+function renderNtTab(uc) {
+  const data = ntSeasonData();
+  renderNtStaff(uc);
+  const squadEl = document.getElementById('nt-squad');
+  if (squadEl) {
+    squadEl.innerHTML = '<div id="nt-squad-head"></div>'
+      + '<div id="nt-selected"></div>'
+      + '<div class="flex flex-wrap items-center gap-2 pt-1">'
+      + '<span class="text-xs font-bold text-slate-300">候補リスト</span>'
+      + ['ALL', 'GK', 'DF', 'MF', 'FW'].map(pos => '<button data-nt-filter="' + pos + '" class="px-2.5 py-1 rounded-full text-[11px] font-bold ' + (ntUiFilter.pos === pos ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300 border border-slate-700') + '">' + (pos === 'ALL' ? '全員' : pos) + '</button>').join('')
+      + '<input id="nt-search" type="text" placeholder="名前で検索" value="' + ntUiFilter.q + '" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs text-white w-36">'
+      + '<span id="nt-cand-count" class="text-[10px] text-slate-500"></span>'
       + '</div>'
-      + '<div class="flex flex-wrap gap-1.5">' + (filtered.map(p => '<button data-nt-toggle="' + p.name + '" class="px-2 py-1 rounded text-[11px] border ' + (selSet.has(p.name) ? 'bg-emerald-900/80 border-emerald-500 text-emerald-100' : 'bg-slate-800/80 border-slate-700 text-slate-200') + '">' + p.pos + ' ' + p.name + '（' + p.club + '／' + p.age + '歳／' + p.ovr + '）' + (p.fromUserClub ? ' <span class="text-amber-300">自クラブ</span>' : '') + (NT_REGULARS.includes(p.name) ? ' <span class="text-sky-300">常連</span>' : '') + '</button>').join('') || '<span class="text-xs text-slate-500">該当なし</span>') + '</div>';
-    squadEl.innerHTML = html;
-    const ab = document.getElementById('nt-btn-auto');
-    if (ab) ab.addEventListener('click', () => {
-      const top = ntCandidatePool(uc).sort((a, b) => b.ovr - a.ovr);
-      const picked = [];
-      [['GK', 3], ['DF', 9], ['MF', 9], ['FW', 5]].forEach(([pos, n]) => picked.push(...top.filter(p => p.pos === pos).slice(0, n)));
-      state.ntSquadNames = picked.map(p => p.name);
-      state.ntXI = [];
-      ntSeasonData().announced = false;
-      saveGame(false); renderNtTab(uc);
-    });
-    const an = document.getElementById('nt-btn-announce');
-    if (an) an.addEventListener('click', announceNtSquad);
-    const cl = document.getElementById('nt-btn-clear');
-    if (cl) cl.addEventListener('click', () => { state.ntSquadNames = []; state.ntXI = []; ntSeasonData().announced = false; saveGame(false); renderNtTab(uc); });
-    squadEl.querySelectorAll('[data-nt-out]').forEach(b => b.addEventListener('click', () => toggleNtSquad(b.dataset.ntOut)));
-    squadEl.querySelectorAll('[data-nt-xi]').forEach(b => b.addEventListener('click', () => toggleNtXI(b.dataset.ntXi)));
-    squadEl.querySelectorAll('[data-nt-toggle]').forEach(b => b.addEventListener('click', () => toggleNtSquad(b.dataset.ntToggle)));
-    squadEl.querySelectorAll('[data-nt-filter]').forEach(b => b.addEventListener('click', () => { ntUiFilter.pos = b.dataset.ntFilter; renderNtTab(uc); }));
+      + '<div id="nt-cand-list" class="rounded-xl border border-slate-800 divide-y divide-slate-800/60 bg-slate-900/40" style="max-height:340px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin"></div>';
+    squadEl.querySelectorAll('[data-nt-filter]').forEach(b => b.addEventListener('click', () => {
+      ntUiFilter.pos = b.dataset.ntFilter;
+      squadEl.querySelectorAll('[data-nt-filter]').forEach(x => { const on = x.dataset.ntFilter === ntUiFilter.pos; x.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold ' + (on ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300 border border-slate-700'); });
+      renderNtCandList(uc);
+    }));
     const si = document.getElementById('nt-search');
-    if (si) si.addEventListener('input', () => { ntUiFilter.q = si.value; const pos = si.selectionStart; renderNtTab(uc); const el = document.getElementById('nt-search'); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } });
+    if (si) si.addEventListener('input', () => { ntUiFilter.q = si.value; renderNtCandList(uc); });
+    renderNtSquadParts(uc);
   }
   renderNtMatch(uc);
   const resEl = document.getElementById('nt-results');
@@ -8000,6 +8066,7 @@ function renderNtTab(uc) {
     resEl.innerHTML = data.results.length ? data.results.map(r => '<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-900/60 border border-slate-800"><span>' + (r.tag === 'WC' ? '🏆 W杯' : '親善試合') + '｜' + r.flag + ' ' + r.opp + '</span><span class="font-bold ' + (r.outcome === 'win' ? 'text-emerald-300' : r.outcome === 'draw' ? 'text-slate-200' : 'text-rose-300') + '">日本 ' + r.jf + ' - ' + r.of + ' ' + r.opp + (r.pk ? '（PK ' + r.pk + '）' : '') + '</span></div>').join('') : '<p class="text-slate-500 text-xs">今シーズンの代表戦はまだありません。</p>';
   }
 }
+
 function renderNtMatch(uc) {
   const matchEl = document.getElementById('nt-match');
   const titleEl = document.getElementById('nt-match-title');

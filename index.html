@@ -419,7 +419,7 @@
     <!-- Bottom Footer -->
     <div class="relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 pb-5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
       <span>2026/27 J1 LEAGUE EDITION · VER 2.6</span>
-      <span>就任会見 · 移籍交渉 · キャンプ · 選手個別イベント搭載</span>
+      <span>就任会見 · 移籍交渉 · 選手個別イベント搭載</span>
     </div>
   </div>
 
@@ -1367,17 +1367,6 @@
 
       <!-- TAB: TRAINING -->
       <section id="tab-training" class="hidden space-y-5">
-        <div class="glass-card rounded-2xl p-5 border border-amber-500/25">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div>
-              <h2 class="text-base font-extrabold text-white">⛺ 特別強化キャンプ（合宿）</h2>
-              <p class="text-xs text-slate-400">資金を投じて合宿を実施。全選手の能力底上げ・疲労回復・士気向上を演出付きで行います。</p>
-            </div>
-            <span id="camp-status-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-400/30">開催可能</span>
-          </div>
-          <div id="camp-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
-        </div>
-
         <div class="glass-card rounded-2xl p-5">
           <h2 class="text-base font-extrabold text-white mb-1">週次チーム練習方針</h2>
           <p class="text-xs text-slate-400 mb-4">毎節の試合後に自動適用されます。練習場・メディカル施設レベルが高いほど効果が増します。</p>
@@ -2054,11 +2043,6 @@ const OFFICIAL_STAR_OVR = {
 
 
 
-const CAMPS = [
-  { id: 'jvillage', name: 'Jヴィレッジ強化合宿', loc: '福島・Jヴィレッジ', cost: 1.2, boost: 1, fatigue: -10, morale: 10, fan: 1, desc: '全選手の基礎能力+1 / 疲労-10 / 士気+10' },
-  { id: 'okinawa',  name: '沖縄温暖キャンプ',     loc: '沖縄県',           cost: 2.0, boost: 1, fatigue: -18, morale: 16, fan: 2, desc: '全選手の攻撃・守備・パス+1〜2 / 疲労大幅回復 / 士気+16' },
-  { id: 'europe',   name: '欧州トップ遠征合宿',   loc: 'ドイツ・ミュンヘン', cost: 3.5, boost: 2, fatigue: -8,  morale: 22, fan: 5, desc: '全選手OVR+2（23歳以下はさらに+1） / サポーター支持率+5' }
-];
 
 // Market value curve: mid-tier J1 players stay in a realistic fee range while
 // genuine stars get expensive. Age acts as a multiplier (potential / resale value).
@@ -7835,53 +7819,6 @@ function openPlayerDetailModal(uid) {
 }
 
 function renderTrainingTab(uc) {
-  const campEl = document.getElementById('camp-grid');
-  campEl.innerHTML = CAMPS.map(c => `
-    <div class="p-4 rounded-xl bg-slate-950/75 border border-slate-800 flex flex-col justify-between">
-      <div>
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-black text-sm text-white">${c.name}</span>
-          <span class="text-[11px] font-bold text-amber-300">${c.loc}</span>
-        </div>
-        <p class="text-xs text-slate-300 mt-1.5">${c.desc}</p>
-      </div>
-      <button data-camp-id="${c.id}" class="camp-run-btn mt-3 w-full py-2 rounded-xl bg-gradient-to-r from-amber-600 to-rose-600 hover:brightness-110 text-white font-black text-xs transition">
-        ⛺ キャンプ出発（¥${c.cost.toFixed(1)}億）
-      </button>
-    </div>`).join('');
-  campEl.querySelectorAll('.camp-run-btn').forEach(b => b.addEventListener('click', () => {
-    const camp = CAMPS.find(x => x.id === b.dataset.campId);
-    if (!camp) return;
-    if (state.funds < camp.cost) return showToast(`資金が不足しています（¥${camp.cost.toFixed(1)}億必要）`, 'rose');
-    state.funds = Number((state.funds - camp.cost).toFixed(2));
-    state.fanSupport = Math.min(100, state.fanSupport + camp.fan);
-    uc.players.forEach(p => {
-      const extra = (camp.id === 'europe' && p.age <= 23) ? 1 : 0;
-      const g = camp.boost + extra;
-      if (p.pos !== 'GK') p.atk = Math.min(97, p.atk + g);
-      p.def = Math.min(97, p.def + g);
-      p.pas = Math.min(97, p.pas + g);
-      p.phy = Math.min(97, p.phy + g);
-      p.ovr = Math.min(ensurePotential(p), p.ovr + g);
-      p.fatigue = Math.max(0, p.fatigue + camp.fatigue);
-      p.morale = Math.min(100, (p.morale ?? 80) + camp.morale);
-    });
-    state.news.unshift(`⛺ ${camp.name}（${camp.loc}）を実施！全選手の能力とチーム士気が大幅アップ`);
-    saveGame(false);
-    renderAll();
-    showEventCinema({
-      theme: 'camp',
-      badge: 'TRAINING CAMP｜特別強化合宿',
-      stamp: '合宿完了',
-      visualHTML: '⛺',
-      subtitle: `${uc.name}｜開催地 ${camp.loc}`,
-      title: `${camp.name} 大成功！`,
-      dialogue: `集中トレーニングと紅白戦を消化し、チーム全体の連携とフィジカルが劇的に向上！控えメンバーの士気も高まり、次節へ向けて万全の仕上がりになった。`,
-      chips: [`全選手OVR +${camp.boost}`, `疲労 ${camp.fatigue}%`, `士気 +${camp.morale}%`, `支持率 +${camp.fan}%`],
-      actions: [{ label: '成果を確認する', primary: true }]
-    });
-  }));
-
   const gEl = document.getElementById('training-plan-grid');
   gEl.innerHTML = TRAINING_PLANS.map(t => `
     <button data-tplan="${t.id}" class="tplan-btn p-4 rounded-xl text-left border-2 transition ${state.trainingPlan === t.id ? 'border-rose-500 bg-rose-500/15' : 'border-slate-800 bg-slate-950/70 hover:border-slate-600'}">

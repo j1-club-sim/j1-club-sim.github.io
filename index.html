@@ -3468,12 +3468,16 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
   if (uc.players.length >= 2) allCandidates.push('clash', 'leak');
   if (benched.some(p => (p.benchStreak || 0) >= 2 || (p.morale ?? 80) <= 60)) allCandidates.push('sns_trouble');
   if (youngsters.length) allCandidates.push('late');
+  if (uc.players.length >= 11) allCandidates.push('captain_talk', 'ref_protest');
+  if (benched.length) allCandidates.push('fan_petition');
+  if (stars.length) allCandidates.push('sponsor_request');
+  if ((state.youthTeam || []).some(p => p.age <= 17 && p.ovr >= 66)) allCandidates.push('youth_demand');
   if (tiredList.length || starters.length) allCandidates.push('slump');
   if (scorers.length || stars.length) allCandidates.push('salary');
 
   const categoryMap = {
-    training: ['awaken', 'mentor', 'combo', 'abroad_loan', 'clash', 'late'],
-    front: ['sponsor_deal', 'europe', 'domestic_offer', 'agent_offer', 'returnee', 'scout_request', 'salary', 'sns_trouble', 'leak'],
+    training: ['awaken', 'mentor', 'combo', 'abroad_loan', 'clash', 'late', 'captain_talk', 'youth_demand'],
+    front: ['sponsor_deal', 'europe', 'domestic_offer', 'agent_offer', 'returnee', 'scout_request', 'salary', 'sns_trouble', 'leak', 'fan_petition', 'sponsor_request', 'ref_protest'],
     medical: ['slump', 'national', 'fan', 'family_care', 'family_birth', 'homesick'],
     all: allCandidates
   };
@@ -4328,6 +4332,66 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
 
   if (type === 'homesick') {
     const p = foreignPlayers[Math.floor(Math.random() * foreignPlayers.length)];
+    const homesickActions = [
+      {
+        label: '家族の呼び寄せを支援する（資金-¥0.2億／士気+22）',
+        primary: true,
+        onClick: () => {
+          if (state.funds < 0.2) { showToast('資金が不足しています（¥0.2億必要）', 'rose'); return; }
+          state.funds = Number((state.funds - 0.2).toFixed(2));
+          p.morale = Math.min(100, (p.morale ?? 80) + 22);
+          state.news.unshift(`✈️ ${p.name}の家族呼び寄せをクラブが支援。本人の表情に明るさが戻る`);
+          saveGame(false); renderAll();
+          showToast(`${p.name}の士気が大きく回復しました！`, 'emerald');
+        }
+      },
+      {
+        label: '帰省休暇を1節与える（1節離脱／士気+12）',
+        onClick: () => {
+          p.leave = 1; p.starter = false;
+          p.morale = Math.min(100, (p.morale ?? 80) + 12);
+          ensureNoInjuredStarters(uc);
+          state.news.unshift(`✈️ ${p.name}がリフレッシュのため1節帰省`);
+          saveGame(false); renderAll();
+          showToast(`${p.name}が1節帰省します`, 'emerald');
+        }
+      },
+      {
+        label: '励まして様子を見る（士気-6）',
+        onClick: () => {
+          p.morale = Math.max(10, (p.morale ?? 80) - 6);
+          state.news.unshift(`✈️ ${p.name}のホームシックは様子見に。本人の表情は曇ったまま`);
+          saveGame(false); renderAll();
+          showToast(`${p.name}の士気が少し下がりました`, 'rose');
+        }
+      }
+    ];
+    // Letting him go home for good: a home-country club takes him over.
+    // Only for players the club actually owns and can afford to lose.
+    if (!p.isLoan && !p.isType2 && uc.players.length > 13) {
+      const fee = Number((calcMarketPrice(p.ovr, p.age) * 0.8).toFixed(2));
+      homesickActions.push({
+        label: `母国のクラブへの移籍を認める（移籍金+¥${fee.toFixed(2)}億／退団）`,
+        onClick: () => {
+          const idx = uc.players.findIndex(x => x.uid === p.uid);
+          if (idx < 0) return;
+          const wasStarter = p.starter;
+          const wasCaptain = uc.captainUid === p.uid;
+          uc.players.splice(idx, 1);
+          if (wasCaptain) {
+            const next = [...uc.players].sort((a, b) => b.ovr - a.ovr)[0];
+            if (next) uc.captainUid = next.uid;
+          }
+          if (wasStarter) autoPickStarters(uc.players, uc.formation, uc);
+          state.funds = Number((state.funds + fee).toFixed(2));
+          uc.players.forEach(pl => { pl.morale = Math.max(10, (pl.morale ?? 80) - 2); });
+          state.fanSupport = Math.max(0, state.fanSupport - 2);
+          state.news.unshift(`✈️ ${p.name}が母国のクラブへ移籍（移籍金¥${fee.toFixed(2)}億）。家族のそばで再出発へ。クラブは本人の希望を尊重した`);
+          saveGame(false); renderAll();
+          showToast(`${p.name}の帰国移籍を認めました。移籍金¥${fee.toFixed(2)}億`, 'emerald');
+        }
+      });
+    }
     showEventCinema({
       theme: 'national',
       badge: 'HOMESICK｜家族と離れた生活',
@@ -4337,40 +4401,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
       title: `${p.name}、家族と離れた生活に寂しさ…`,
       dialogue: `「監督…家族と離れて暮らす生活が長くなって、正直、少し参っています。ピッチでは全力を尽くしますが、気持ちの整理に力を貸してもらえませんか。」`,
       chips: [`${p.role || p.pos} ${p.name}`, `OVR ${p.ovr}`, `士気 ${p.morale ?? 80}%`],
-      actions: [
-        {
-          label: '家族の呼び寄せを支援する（資金-¥0.2億／士気+22）',
-          primary: true,
-          onClick: () => {
-            if (state.funds < 0.2) { showToast('資金が不足しています（¥0.2億必要）', 'rose'); return; }
-            state.funds = Number((state.funds - 0.2).toFixed(2));
-            p.morale = Math.min(100, (p.morale ?? 80) + 22);
-            state.news.unshift(`✈️ ${p.name}の家族呼び寄せをクラブが支援。本人の表情に明るさが戻る`);
-            saveGame(false); renderAll();
-            showToast(`${p.name}の士気が大きく回復しました！`, 'emerald');
-          }
-        },
-        {
-          label: '帰省休暇を1節与える（1節離脱／士気+12）',
-          onClick: () => {
-            p.leave = 1; p.starter = false;
-            p.morale = Math.min(100, (p.morale ?? 80) + 12);
-            ensureNoInjuredStarters(uc);
-            state.news.unshift(`✈️ ${p.name}がリフレッシュのため1節帰省`);
-            saveGame(false); renderAll();
-            showToast(`${p.name}が1節帰省します`, 'emerald');
-          }
-        },
-        {
-          label: '励まして様子を見る（士気-6）',
-          onClick: () => {
-            p.morale = Math.max(10, (p.morale ?? 80) - 6);
-            state.news.unshift(`✈️ ${p.name}のホームシックは様子見に。本人の表情は曇ったまま`);
-            saveGame(false); renderAll();
-            showToast(`${p.name}の士気が少し下がりました`, 'rose');
-          }
-        }
-      ]
+      actions: homesickActions
     });
     return true;
   }
@@ -4484,47 +4515,361 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
   }
 
   if (type === 'leak') {
+    // This time the club's own inquiry identifies who leaked, and why.
+    // A player carrying a grievance is the likeliest source; the reason
+    // decides how releasing him lands with the squad and the fans.
+    const grievanceCands = uc.players.filter(p => !p.isLoan && !p.isType2 && ((p.benchStreak || 0) >= 2 || (p.morale ?? 80) <= 62));
+    const anyCands = uc.players.filter(p => !p.isLoan && !p.isType2);
+    if (!anyCands.length) return false;
+    const culprit = (grievanceCands.length && Math.random() < 0.75)
+      ? grievanceCands[Math.floor(Math.random() * grievanceCands.length)]
+      : anyCands[Math.floor(Math.random() * anyCands.length)];
+    const fromGrievancePool = grievanceCands.includes(culprit);
+    const reason = (fromGrievancePool && Math.random() < 0.6) ? 'grievance'
+      : (Math.random() < 0.5 ? 'tactics' : 'accident');
+    const reasonLabel = { grievance: '不満のリーク', tactics: '戦術のリーク', accident: 'うっかり漏洩' }[reason];
+    const reasonText = {
+      grievance: `クラブの聞き取りで、漏らしたのが${culprit.name}だと判明しました。出場機会への不満を、懇意の記者につい漏らしてしまったようです。`,
+      tactics: `クラブの聞き取りで、漏らしたのが${culprit.name}だと判明しました。次節のスタメンと戦術まで漏れており、相手に筒抜けです。悪質な裏切り行為と言えます。`,
+      accident: `クラブの聞き取りで、漏らしたのが${culprit.name}だと判明しました。取材の雑談でうっかり口を滑らせただけで、悪意はなかったようです。`
+    }[reason];
+    const canRelease = uc.players.length > 13;
+    const releaseFx = {
+      grievance: { all: -3, fan: -2, news: `📰 不満を漏らした${culprit.name}を契約解除。「火種は消えたが切り捨てた」と賛否両論`, toast: '火種は消えましたが、チームに重い空気が残りました' },
+      tactics: { all: 4, fan: 3, news: `📰 戦術を漏らした${culprit.name}を契約解除。クラブの厳しい姿勢が評価された`, toast: '厳しい処分にチームの規律が引き締まりました' },
+      accident: { all: -6, fan: -5, news: `📰 うっかり漏らした${culprit.name}を契約解除。「厳しすぎる」と批判が集まった`, toast: '「厳しすぎる」と批判が集まりました…' }
+    }[reason];
+    const denyFx = {
+      grievance: { fan: -1, culprit: 4, news: `📰 リーク報道を「事実無根」と否定。騒ぎは沈静化したが火種は残った`, toast: '表向きは沈静化しました' },
+      tactics: { fan: -3, culprit: 4, news: `📰 戦術リークを「事実無根」と否定。証拠があるだけに批判も集まった`, toast: '否定しましたが、批判も集まりました…' },
+      accident: { fan: 1, culprit: 6, news: `📰 リーク報道を「事実無根」と否定し、${culprit.name}をかばった`, toast: '本人をかばう形で幕引きしました' }
+    }[reason];
+    const leakActions = [
+      {
+        label: '厳重注意して残留させる（本人士気-8／全員士気+2）',
+        primary: true,
+        onClick: () => {
+          culprit.morale = Math.max(10, (culprit.morale ?? 80) - 8);
+          uc.players.forEach(pl => { if (pl.uid !== culprit.uid) pl.morale = Math.min(100, (pl.morale ?? 80) + 2); });
+          state.news.unshift(`📰 リークの${culprit.name}に厳重注意。監督は残留させて信頼回復の機会を与えた`);
+          saveGame(false); renderAll();
+          showToast(`${culprit.name}に厳重注意しました`, 'emerald');
+        }
+      },
+      {
+        label: '1節の出場停止にする（本人士気-14／全員士気+3／支持率+1）',
+        onClick: () => {
+          culprit.morale = Math.max(10, (culprit.morale ?? 80) - 14);
+          culprit.leave = Math.max(culprit.leave || 0, 1);
+          culprit.starter = false;
+          uc.players.forEach(pl => { if (pl.uid !== culprit.uid) pl.morale = Math.min(100, (pl.morale ?? 80) + 3); });
+          state.fanSupport = Math.min(100, state.fanSupport + 1);
+          ensureNoInjuredStarters(uc);
+          state.news.unshift(`📰 リークの${culprit.name}に1節の出場停止処分。クラブの規律が示された`);
+          saveGame(false); renderAll();
+          showToast(`${culprit.name}を1節出場停止にしました`, 'emerald');
+        }
+      }
+    ];
+    if (canRelease) {
+      leakActions.push({
+        label: `契約解除で${culprit.name}を放出する（理由しだいで周囲の反応が変わる）`,
+        onClick: () => {
+          const idx = uc.players.findIndex(x => x.uid === culprit.uid);
+          if (idx < 0) return;
+          const wasStarter = culprit.starter;
+          const wasCaptain = uc.captainUid === culprit.uid;
+          uc.players.splice(idx, 1);
+          if (wasCaptain) {
+            const next = [...uc.players].sort((a, b) => b.ovr - a.ovr)[0];
+            if (next) uc.captainUid = next.uid;
+          }
+          if (wasStarter) autoPickStarters(uc.players, uc.formation, uc);
+          uc.players.forEach(pl => { pl.morale = Math.max(10, Math.min(100, (pl.morale ?? 80) + releaseFx.all)); });
+          state.fanSupport = Math.max(0, Math.min(100, state.fanSupport + releaseFx.fan));
+          state.news.unshift(releaseFx.news);
+          saveGame(false); renderAll();
+          showToast(releaseFx.toast, releaseFx.all >= 0 ? 'emerald' : 'rose');
+        }
+      });
+    }
+    leakActions.push({
+      label: '「事実無根」と公式に否定して幕引きする',
+      onClick: () => {
+        culprit.morale = Math.min(100, (culprit.morale ?? 80) + denyFx.culprit);
+        state.fanSupport = Math.max(0, Math.min(100, state.fanSupport + denyFx.fan));
+        state.news.unshift(denyFx.news);
+        saveGame(false); renderAll();
+        showToast(denyFx.toast, denyFx.fan >= 0 ? 'emerald' : 'rose');
+      }
+    });
     showEventCinema({
       theme: 'press',
       badge: 'LEAK｜内部情報のリーク',
-      stamp: '誰かが漏らした',
+      stamp: '漏らしたのは誰だ',
       visualHTML: '📰',
-      subtitle: `${uc.name} クラブハウス`,
-      title: `チームの内部情報がメディアにリーク…`,
-      dialogue: `「明日の戦術とロッカールームの不満がスポーツ紙に掲載されました。内部の人間しか知らない内容です。チームの信頼関係が揺らぎかねません。」`,
-      chips: [`全選手の士気に影響`],
+      subtitle: `${uc.name} ${culprit.role || culprit.pos}｜${culprit.age}歳`,
+      title: `内部リークの犯人が判明…`,
+      dialogue: `「明日の戦術とロッカールームの様子がスポーツ紙に掲載されました。${reasonText}」`,
+      chips: [`犯人 ${culprit.name}`, `理由 ${reasonLabel}`, `士気 ${culprit.morale ?? 80}%`],
+      actions: leakActions
+    });
+    return true;
+  }
+
+  if (type === 'captain_talk') {
+    const cap = uc.players.find(p => p.uid === uc.captainUid)
+      || [...veterans].sort((a, b) => b.ovr - a.ovr)[0]
+      || stars[0];
+    if (!cap) return false;
+    showEventCinema({
+      theme: 'camp',
+      badge: 'CAPTAIN｜主将の進言',
+      stamp: 'ロッカーの声',
+      visualHTML: '🗣️',
+      subtitle: `${uc.name} ${cap.role || cap.pos}｜${cap.age}歳`,
+      title: `主将${cap.name}が監督室を訪れた`,
+      dialogue: `「監督、チームを代表して言わせてください。最近の戦い方に、選手の間で少し迷いが出ています。一度、選手だけのミーティングを開かせてもらえませんか。」`,
+      chips: [`主将 ${cap.name}`, `OVR ${cap.ovr}`, `士気 ${cap.morale ?? 80}%`],
       actions: [
         {
-          label: 'チームミーティングで結束を呼びかける（全員士気+4）',
+          label: '選手ミーティングを認める（全員士気+5／主将士気+8）',
           primary: true,
           onClick: () => {
-            uc.players.forEach(pl => { pl.morale = Math.min(100, (pl.morale ?? 80) + 4); });
-            state.news.unshift(`📰 リーク騒動を受けて緊急ミーティング。監督の言葉でチームの結束はむしろ強まった`);
+            uc.players.forEach(pl => { pl.morale = Math.min(100, (pl.morale ?? 80) + 5); });
+            cap.morale = Math.min(100, (cap.morale ?? 80) + 8);
+            state.news.unshift(`🗣️ ${cap.name}主将の進言で選手ミーティングを実施。チームの迷いが晴れた`);
             saveGame(false); renderAll();
-            showToast('チームの結束が強まりました', 'emerald');
+            showToast('選手たちの迷いが晴れました', 'emerald');
           }
         },
         {
-          label: '注意喚起だけして普段通りに振る舞う（支持率+1）',
+          label: '自分の戦術を貫くと伝える（主将士気-8／他全員士気+2）',
           onClick: () => {
-            state.fanSupport = Math.min(100, state.fanSupport + 1);
-            state.news.unshift(`📰 リーク騒動にクラブは冷静対応。動じない姿勢が評価された`);
+            cap.morale = Math.max(10, (cap.morale ?? 80) - 8);
+            uc.players.forEach(pl => { if (pl.uid !== cap.uid) pl.morale = Math.min(100, (pl.morale ?? 80) + 2); });
+            state.news.unshift(`🗣️ ${cap.name}の進言に監督は戦術を貫く考えを明言。指揮官の軸が示された`);
             saveGame(false); renderAll();
-            showToast('冷静な対応が評価されました', 'emerald');
+            showToast('監督の軸は示しましたが、主将は複雑な表情…', 'rose');
           }
         },
         {
-          label: '個別面談で心当たりを探る（1名の士気-12／他全員士気+2）',
+          label: '主将と2人で戦術を見直す（主将士気+5／主将OVR+1）',
           onClick: () => {
-            const suspect = uc.players[Math.floor(Math.random() * uc.players.length)];
-            suspect.morale = Math.max(10, (suspect.morale ?? 80) - 12);
-            uc.players.forEach(pl => { if (pl.uid !== suspect.uid) pl.morale = Math.min(100, (pl.morale ?? 80) + 2); });
-            state.news.unshift(`📰 個別面談を実施。${suspect.name}は厳しい表情で監督室を後にした`);
+            cap.morale = Math.min(100, (cap.morale ?? 80) + 5);
+            cap.ovr = Math.min(97, cap.ovr + 1);
+            cap.pas = Math.min(97, cap.pas + 1);
+            state.news.unshift(`🗣️ 監督と${cap.name}主将が戦術をすり合わせ。ピッチでの理解が一段深まった`);
             saveGame(false); renderAll();
-            showToast('面談を終えましたが、空気は少し重くなりました', 'rose');
+            showToast(`${cap.name}との理解が深まりました`, 'emerald');
           }
         }
       ]
+    });
+    return true;
+  }
+
+  if (type === 'fan_petition') {
+    const target = [...benched].filter(p => !p.isLoan).sort((a, b) => b.ovr - a.ovr)[0] || benched[0];
+    if (!target) return false;
+    const petitionActions = [
+      {
+        label: `次節の先発を約束する（支持率+4／${target.name}士気+10）`,
+        primary: true,
+        onClick: () => {
+          target.promisedStart = true;
+          target.morale = Math.min(100, (target.morale ?? 80) + 10);
+          state.fanSupport = Math.min(100, state.fanSupport + 4);
+          state.news.unshift(`📣 サポーターの要望に応え、${target.name}の次節先発を監督が明言`);
+          saveGame(false); renderAll();
+          showToast(`${target.name}の次節先発を約束しました`, 'emerald');
+        }
+      },
+      {
+        label: '采配は監督が決めると突っぱねる（支持率-4／全員士気+2）',
+        onClick: () => {
+          state.fanSupport = Math.max(0, state.fanSupport - 4);
+          uc.players.forEach(pl => { pl.morale = Math.min(100, (pl.morale ?? 80) + 2); });
+          state.news.unshift(`📣 「采配は監督の専権」と要望書に回答。一部サポーターからは反発も`);
+          saveGame(false); renderAll();
+          showToast('毅然と回答しましたが、支持率は低下…', 'rose');
+        }
+      }
+    ];
+    if (state.funds >= 0.3) {
+      petitionActions.push({
+        label: 'ファン感謝祭を開いて応える（資金-¥0.3億／支持率+6／全員士気+2）',
+        onClick: () => {
+          state.funds = Number((state.funds - 0.3).toFixed(2));
+          state.fanSupport = Math.min(100, state.fanSupport + 6);
+          uc.players.forEach(pl => { pl.morale = Math.min(100, (pl.morale ?? 80) + 2); });
+          state.news.unshift(`📣 ファン感謝祭を開催。要望書の騒ぎは笑顔で収束した`);
+          saveGame(false); renderAll();
+          showToast('感謝祭でサポーターと和解しました', 'emerald');
+        }
+      });
+    }
+    showEventCinema({
+      theme: 'press',
+      badge: 'FANS｜サポーターの要望書',
+      stamp: '署名が届いた',
+      visualHTML: '📣',
+      subtitle: `${uc.name} サポーター有志`,
+      title: `「${target.name}をもっと使ってほしい」要望書が届いた`,
+      dialogue: `「出場機会の少ない${target.name}（OVR ${target.ovr}）のプレーが見たい、という署名入りの要望書がクラブに届きました。地元紙も取り上げ、ちょっとした話題になっています。」`,
+      chips: [`${target.role || target.pos} ${target.name}`, `OVR ${target.ovr}`, `控え ${target.benchStreak || 0} 試合連続`],
+      actions: petitionActions
+    });
+    return true;
+  }
+
+  if (type === 'sponsor_request') {
+    const star = (ownedStars[0] || stars[0]);
+    if (!star) return false;
+    const young = youngsters.filter(p => p.uid !== star.uid).sort((a, b) => b.ovr - a.ovr)[0];
+    const sponsorActions = [
+      {
+        label: `${star.name}をCM撮影に行かせる（資金+¥0.8億／本人疲労+12）`,
+        primary: true,
+        onClick: () => {
+          state.funds = Number((state.funds + 0.8).toFixed(2));
+          star.fatigue = Math.min(95, (star.fatigue || 0) + 12);
+          state.news.unshift(`📺 ${star.name}がスポンサーのCM撮影に参加。クラブに¥0.8億の協力金`);
+          saveGame(false); renderAll();
+          showToast('協力金¥0.8億が入りました', 'emerald');
+        }
+      },
+      {
+        label: '試合に集中させて断る（本人士気+5／支持率+1）',
+        onClick: () => {
+          star.morale = Math.min(100, (star.morale ?? 80) + 5);
+          state.fanSupport = Math.min(100, state.fanSupport + 1);
+          state.news.unshift(`📺 CM撮影は丁重にお断り。${star.name}は試合への集中を優先した`);
+          saveGame(false); renderAll();
+          showToast(`${star.name}は試合に集中できます`, 'emerald');
+        }
+      }
+    ];
+    if (young) {
+      sponsorActions.splice(1, 0, {
+        label: `若手の${young.name}を代わりに行かせる（資金+¥0.4億／若手士気+10）`,
+        onClick: () => {
+          state.funds = Number((state.funds + 0.4).toFixed(2));
+          young.morale = Math.min(100, (young.morale ?? 80) + 10);
+          state.news.unshift(`📺 若手の${young.name}がCM撮影に参加。フレッシュな顔ぶれが好評だった`);
+          saveGame(false); renderAll();
+          showToast(`${young.name}が良い経験をしました`, 'emerald');
+        }
+      });
+    }
+    showEventCinema({
+      theme: 'press',
+      badge: 'SPONSOR｜スポンサーの要望',
+      stamp: '大一番の前に',
+      visualHTML: '📺',
+      subtitle: `${uc.name} スポンサー担当`,
+      title: `スポンサーが${star.name}のCM撮影を要望`,
+      dialogue: `「次のホームゲームに合わせて、${star.name}選手を新商品のCMに起用したいんです。」スポンサーからのありがたい申し出ですが、大事な試合の直前です。誰を行かせますか。`,
+      chips: [`${star.role || star.pos} ${star.name}`, `OVR ${star.ovr}`, `疲労 ${star.fatigue || 0}%`],
+      actions: sponsorActions
+    });
+    return true;
+  }
+
+  if (type === 'youth_demand') {
+    const yp = (state.youthTeam || []).filter(p => p.age <= 17 && p.ovr >= 66).sort((a, b) => b.ovr - a.ovr)[0];
+    if (!yp) return false;
+    showEventCinema({
+      theme: 'awaken',
+      badge: 'YOUTH｜ユース生の直訴',
+      stamp: '飛び級志願',
+      visualHTML: '🌱',
+      subtitle: `${uc.short}ユース ${yp.pos}｜${yp.age}歳`,
+      title: `ユースの${yp.name}「トップで戦いたいです」`,
+      dialogue: `「監督、ユースの試合ではもう物足りないんです。お願いします、二種登録でトップの試合に出してください！」ユースで頭一つ抜けた${yp.name}（OVR ${yp.ovr}）が、目を輝かせて直訴してきました。`,
+      chips: [`${yp.pos} ${yp.name}`, `${yp.age}歳`, `OVR ${yp.ovr}`],
+      actions: [
+        {
+          label: '二種登録してトップに上げる（トップチームで出場可能に）',
+          primary: true,
+          onClick: () => { registerYouthType2(yp.uid); }
+        },
+        {
+          label: 'ユースでじっくり育てる（OVR+2／士気-4）',
+          onClick: () => {
+            yp.ovr = Math.min(95, yp.ovr + 2);
+            yp.pas = Math.min(96, yp.pas + 1);
+            yp.morale = Math.max(10, (yp.morale ?? 80) - 4);
+            state.news.unshift(`🌱 ${yp.name}はユースで育成継続。悔しさをバネに一段成長した`);
+            saveGame(false); renderAll();
+            showToast(`${yp.name}はユースで成長を続けます`, 'emerald');
+          }
+        },
+        {
+          label: 'ユースの主将格を任せて鼓舞する（士気+10／OVR+1）',
+          onClick: () => {
+            yp.morale = Math.min(100, (yp.morale ?? 80) + 10);
+            yp.ovr = Math.min(95, yp.ovr + 1);
+            state.news.unshift(`🌱 ${yp.name}がユースの主将格に。リーダーとして一回り大きく成長中`);
+            saveGame(false); renderAll();
+            showToast(`${yp.name}の目が輝きました`, 'emerald');
+          }
+        }
+      ]
+    });
+    return true;
+  }
+
+  if (type === 'ref_protest') {
+    const protestActions = [
+      {
+        label: '罰金¥0.2億を払って終わらせる（資金-¥0.2億）',
+        primary: true,
+        onClick: () => {
+          state.funds = Number((state.funds - 0.2).toFixed(2));
+          state.news.unshift(`⚖️ 監督の抗議に罰金¥0.2億。クラブは支払って幕引きした`);
+          saveGame(false); renderAll();
+          showToast('罰金を支払いました', 'rose');
+        }
+      },
+      {
+        label: '公式に謝罪して収める（支持率-3）',
+        onClick: () => {
+          state.fanSupport = Math.max(0, state.fanSupport - 3);
+          state.news.unshift(`⚖️ 監督が抗議について公式謝罪。罰金は免れたが、ファンからは賛否`);
+          saveGame(false); renderAll();
+          showToast('謝罪で罰金は免れました', 'emerald');
+        }
+      },
+      {
+        label: '徹底抗戦する（半分は勝ち目、半分は重い罰金）',
+        onClick: () => {
+          if (Math.random() < 0.5) {
+            state.fanSupport = Math.min(100, state.fanSupport + 4);
+            state.news.unshift(`⚖️ 抗議が認められ罰金は取り消し！「言うべきことを言った」とファンが喝采`);
+            saveGame(false); renderAll();
+            showToast('抗戦成功！罰金は取り消されました', 'emerald');
+          } else {
+            state.funds = Number((state.funds - 0.4).toFixed(2));
+            state.fanSupport = Math.max(0, state.fanSupport - 2);
+            state.news.unshift(`⚖️ 抗議は退けられ、罰金は¥0.4億に増額されてしまった`);
+            saveGame(false); renderAll();
+            showToast('抗戦失敗…罰金が増額されました', 'rose');
+          }
+        }
+      }
+    ];
+    if (state.funds < 0.2) protestActions.shift();
+    showEventCinema({
+      theme: 'alert',
+      badge: 'DISCIPLINE｜審判への抗議',
+      stamp: '規律委員会から',
+      visualHTML: '⚖️',
+      subtitle: `${uc.name} 監督`,
+      title: `試合後の抗議で、監督に罰金の危機`,
+      dialogue: `「前節の判定への抗議が『過度なもの』だったとして、リーグの規律委員会が罰金を検討しています。クラブとして、どう対応しますか。」`,
+      chips: [`想定罰金 ¥0.2億`, `支持率 ${state.fanSupport}%`],
+      actions: protestActions
     });
     return true;
   }
@@ -6626,7 +6971,7 @@ function renderTransferTab(uc) {
           <span class="px-1 rounded pos-${p.pos} mr-1">${p.pos}</span>
           <span class="font-bold text-white">${p.name}</span>
           <span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 text-[9px] font-black ml-1">二種登録</span>
-          <span class="text-slate-400 ml-1">OVR ${p.ovr}</span>
+          <span class="text-slate-400 ml-1">OVR ${p.ovr}・${p.age}歳</span>
         </div>
         <span class="text-[10px] font-bold text-slate-400">ユース所属のため放出不可</span>
       </div>`;
@@ -6638,7 +6983,7 @@ function renderTransferTab(uc) {
           <span class="px-1 rounded pos-${p.pos} mr-1">${p.pos}</span>
           <span class="font-bold text-white">${p.name}</span>
           <span class="px-1.5 py-0.5 rounded bg-purple-500/30 text-purple-200 text-[9px] font-black ml-1">期限付き</span>
-          <span class="text-slate-400 ml-1">OVR ${p.ovr}</span>
+          <span class="text-slate-400 ml-1">OVR ${p.ovr}・${p.age}歳</span>
         </div>
         <span class="text-[10px] font-bold text-slate-400">レンタル中のため放出不可</span>
       </div>`;
@@ -6648,7 +6993,7 @@ function renderTransferTab(uc) {
         <div>
           <span class="px-1 rounded pos-${p.pos} mr-1">${p.pos}</span>
           <span class="font-bold text-white">${p.name}</span>
-          <span class="text-slate-400 ml-1">OVR ${p.ovr}</span>
+          <span class="text-slate-400 ml-1">OVR ${p.ovr}・${p.age}歳</span>
         </div>
         <button data-sell-uid="${p.uid}" data-sell-val="${sellVal}" class="sell-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white font-bold transition">
           放出 +¥${sellVal}億

@@ -1408,6 +1408,16 @@
         <div class="glass-card rounded-2xl p-5">
           <h2 class="text-base font-extrabold text-white mb-2">自クラブ選手放出（移籍金獲得）</h2>
           <p class="text-xs text-slate-400 mb-3">登録選手が13名以上いる場合、控え選手を他クラブへ売却できます。</p>
+          <div class="flex items-center gap-2 mb-3">
+            <label class="text-[11px] font-bold text-slate-400">並び替え</label>
+            <select id="sell-sort" class="bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 px-2 py-1.5">
+              <option value="default">標準（登録順）</option>
+              <option value="ageAsc">年齢が若い順</option>
+              <option value="ageDesc">年齢が高い順</option>
+              <option value="feeDesc">移籍金が高い順</option>
+              <option value="feeAsc">移籍金が安い順</option>
+            </select>
+          </div>
           <div id="sell-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto scrollbar-thin pr-1"></div>
         </div>
       </section>
@@ -7633,7 +7643,13 @@ function renderTransferTab(uc) {
   }));
 
   const sellEl = document.getElementById('sell-list');
-  sellEl.innerHTML = uc.players.filter(p => !p.starter).map(p => {
+  const sellSort = (document.getElementById('sell-sort') || {}).value || 'default';
+  const sellRows = uc.players.filter(p => !p.starter).slice();
+  if (sellSort === 'ageAsc') sellRows.sort((a, b) => a.age - b.age);
+  else if (sellSort === 'ageDesc') sellRows.sort((a, b) => b.age - a.age);
+  else if (sellSort === 'feeDesc') sellRows.sort((a, b) => b.price - a.price);
+  else if (sellSort === 'feeAsc') sellRows.sort((a, b) => a.price - b.price);
+  sellEl.innerHTML = sellRows.map(p => {
     const sellVal = Number((p.price * 0.7).toFixed(2));
     if (p.fromYouth) {
       return `
@@ -8900,7 +8916,7 @@ window.addEventListener('DOMContentLoaded', () => {
     showToast('疲労80%以上の選手を外して自動編成しました（代わりがいないポジションは除く）', 'emerald');
   });
 
-  ['tf-search', 'tf-pos', 'tf-sort'].forEach(id => {
+  ['tf-search', 'tf-pos', 'tf-sort', 'sell-sort'].forEach(id => {
     document.getElementById(id).addEventListener('input', () => renderTransferTab(state.clubs[state.userClubId]));
   });
   document.getElementById('btn-youth-scout').addEventListener('click', () => {

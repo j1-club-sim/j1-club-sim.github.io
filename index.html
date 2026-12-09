@@ -1430,6 +1430,7 @@
         <div class="glass-card rounded-2xl p-5">
           <h2 class="text-base font-extrabold text-white mb-2">自クラブ選手放出（移籍金獲得）</h2>
           <p class="text-xs text-slate-400 mb-3">現在の登録選手は <span id="sell-count" class="text-slate-100 font-black">-</span> 名です。登録選手が13名以上いる場合、控え選手を他クラブへ売却できます。</p>
+          <div id="bulk-loan-area" class="mb-4"></div>
           <div class="flex items-center gap-2 mb-3">
             <label class="text-[11px] font-bold text-slate-400">並び替え</label>
             <select id="sell-sort" class="bg-slate-900 border border-slate-700 rounded-lg text-xs text-slate-200 px-2 py-1.5">
@@ -8029,6 +8030,60 @@ function renderTransferTab(uc) {
   const sellEl = document.getElementById('sell-list');
   const sellCountEl = document.getElementById('sell-count');
   if (sellCountEl) sellCountEl.textContent = uc.players.length;
+  const bulkLoanEl = document.getElementById('bulk-loan-area');
+  if (bulkLoanEl) {
+    // Bulk loan-out for youngsters: bench players aged 23 or under, while
+    // keeping at least 14 registered and 2 per position group.
+    const pickBulkLoanTargets = () => {
+      const picked = [];
+      const remaining = uc.players.slice();
+      const cands = uc.players
+        .filter(p => !p.starter && !p.isLoan && !p.isType2 && !p.fromYouth && p.age <= 23)
+        .sort((a, b) => a.age - b.age || b.ovr - a.ovr);
+      for (const p of cands) {
+        if (remaining.length <= 14) break;
+        if (remaining.filter(x => x.pos === p.pos).length <= 2) continue;
+        picked.push(p);
+        remaining.splice(remaining.findIndex(x => x.uid === p.uid), 1);
+      }
+      return picked;
+    };
+    const targets = pickBulkLoanTargets();
+    const feeOf = p => Number(Math.max(0.05, p.price * 0.1).toFixed(2));
+    const totalFee = Number(targets.reduce((sum, p) => sum + feeOf(p), 0).toFixed(2));
+    bulkLoanEl.innerHTML = targets.length
+      ? `<button id="btn-bulk-loan" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:brightness-110 text-white font-black text-sm transition">🛫 若手一括期限付き移籍（控えの23歳以下 ${targets.length}名／レンタル料合計 +¥${totalFee.toFixed(2)}億）</button>
+         <p class="text-[11px] text-slate-400 mt-1.5">控えの若手を他クラブへ武者修行に出します。行き先は選手ごとに決まります。全員、来シーズン開幕時に成長して帰ってきます。登録14名と各ポジション2名は残ります。</p>`
+      : `<div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-400">一括で期限付き移籍に出せる若手（控えの23歳以下）がいません。</div>`;
+    const bl = document.getElementById('btn-bulk-loan');
+    if (bl) bl.addEventListener('click', () => {
+      const ts = pickBulkLoanTargets();
+      if (!ts.length) return;
+      if (!Array.isArray(state.loanedOut)) state.loanedOut = [];
+      const others = Object.values(state.clubs).filter(c => c.id !== uc.id);
+      let fees = 0;
+      const lines = [];
+      ts.forEach(p => {
+        const idx = uc.players.findIndex(x => x.uid === p.uid);
+        if (idx < 0) return;
+        const [pl] = uc.players.splice(idx, 1);
+        pl.starter = false;
+        pl.promisedStart = false;
+        const dest = others[Math.floor(Math.random() * others.length)];
+        const fee = feeOf(pl);
+        fees = Number((fees + fee).toFixed(2));
+        state.loanedOut.push({ player: pl, clubId: dest.id, clubShort: dest.short });
+        lines.push(`${pl.name}→${dest.short}`);
+      });
+      state.funds = Number((state.funds + fees).toFixed(2));
+      state.news.unshift(`🛫 若手一括期限付き移籍！${lines.length}名が武者修行へ（レンタル料 +¥${fees.toFixed(2)}億）`);
+      state.news.unshift(`🛫 ${lines.join('、')}`);
+      playSound('click');
+      showToast(`若手${lines.length}名を期限付き移籍で送り出しました（+¥${fees.toFixed(2)}億）`, 'emerald');
+      saveGame(false);
+      renderAll();
+    });
+  }
   const sellSort = (document.getElementById('sell-sort') || {}).value || 'default';
   const sellRows = uc.players.filter(p => !p.starter).slice();
   if (sellSort === 'ageAsc') sellRows.sort((a, b) => a.age - b.age);

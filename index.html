@@ -601,6 +601,7 @@
 
   <!-- INITIAL GACHA & DESIGNATED PLAYER DRAFT SCREEN (2-PAGE WIZARD) -->
   <div id="screen-gacha" class="hidden min-h-screen pb-16 bg-[#060a14]">
+    <img src="assets/ev_gacha.webp" alt="" class="w-full block" style="aspect-ratio:16/5;object-fit:cover" onerror="this.style.display='none'">
     <!-- Commercial Broadcast Top Header + 2-Stage Stepper -->
     <div class="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/95 backdrop-blur-md">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-3.5 pb-3">
@@ -1398,6 +1399,7 @@
 
       <!-- TAB: YOUTH TEAM -->
       <section id="tab-youth" class="hidden space-y-5">
+        <div class="relative rounded-2xl overflow-hidden border border-slate-700/50"><img src="assets/ev_youth.webp" alt="" class="w-full block" style="aspect-ratio:16/6;object-fit:cover" onerror="this.parentElement.style.display='none'"></div>
         <div class="glass-card rounded-2xl p-5">
           <h2 class="text-base font-extrabold text-white mb-1">🌱 ユースチーム</h2>
           <p class="text-xs text-slate-400 mb-4">ユース所属の選手は「二種登録」をするとトップチームの試合に出場できるようになります。19歳になると自動でトップチームへ昇格します。5シーズン目からは、レジェンド級の逸材が毎年数人ずつ入団します。</p>
@@ -4007,7 +4009,7 @@ function playCupFixture(kind) {
   const uc = state.clubs[state.userClubId];
   if (!uc) return;
   const myStr = getTeamStrength(uc);
-  let oppName, oppStr, badge, compName, stageName, theme;
+  let oppName, oppStr, badge, compName, stageName, theme, cupImg;
   if (kind === 'cupQF' || kind === 'cupSF' || kind === 'cupF') {
     const others = Object.values(state.clubs).filter(c => c.id !== uc.id);
     const opp = others[Math.floor(Math.random() * others.length)];
@@ -4016,6 +4018,7 @@ function playCupFixture(kind) {
     compName = '国内カップ';
     stageName = kind === 'cupQF' ? '準々決勝' : kind === 'cupSF' ? '準決勝' : '決勝';
     theme = 'press';
+    cupImg = 'assets/ev_cup.webp';
   } else {
     const aclFixtures = {
       aclG: [['上海海港', 84], ['全北現代', 86], ['アル・サッド', 83]],
@@ -4029,6 +4032,7 @@ function playCupFixture(kind) {
     compName = 'ACL';
     stageName = kind === 'aclG' ? `グループ第${(state.acl.played || 0) + 1}戦` : kind === 'aclSF' ? '準決勝' : '決勝';
     theme = 'national';
+    cupImg = 'assets/ev_acl.webp';
   }
   const approachCinema = (approachLabel, fatigue, mod) => {
     const mine = { atk: myStr.atk + mod, mid: myStr.mid + mod, def: myStr.def + mod };
@@ -4096,6 +4100,7 @@ function playCupFixture(kind) {
     saveGame(false); renderAll();
     showEventCinema({
       theme,
+      image: cupImg,
       badge: `${badge}｜結果`,
       stamp: wonLike ? '勝利!!' : outcome === 'draw' ? '引分' : '敗北…',
       visualHTML: wonLike ? '🎉' : '⚽',
@@ -4112,6 +4117,7 @@ function playCupFixture(kind) {
   };
   showEventCinema({
     theme,
+      image: cupImg,
     badge,
     stamp: `${compName} ${stageName}`,
     visualHTML: '🏆',
@@ -4134,6 +4140,7 @@ function startCWC() {
   const playStage = (stageName, oppName, base, prize, isFinal) => {
     const oppStr = cupStrengthFromBase(base);
     showEventCinema({
+      image: 'assets/ev_cwc.webp',
       theme: 'national',
       badge: 'CLUB WORLD CUP｜クラブワールドカップ',
       stamp: isFinal ? '世界一決定戦' : '準決勝',
@@ -4161,6 +4168,7 @@ function startCWC() {
               }
               saveGame(false); renderAll();
               showEventCinema({
+                image: 'assets/ev_cwc.webp',
                 theme: 'national',
                 badge: 'CLUB WORLD CUP｜結果',
                 stamp: isFinal ? '世界一!!' : '決勝進出!!',
@@ -4181,6 +4189,7 @@ function startCWC() {
               state.news.unshift(`🌍 クラブW杯${stageName} ${line} で敗北。世界の壁は高かった`);
               saveGame(false); renderAll();
               showEventCinema({
+                image: 'assets/ev_cwc.webp',
                 theme: 'national',
                 badge: 'CLUB WORLD CUP｜結果',
                 stamp: '敗北…',
@@ -4987,6 +4996,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'camp',
       badge: 'CLUB LEGEND｜レジェンドOB特別訪問',
+      image: 'assets/ev_legend.webp',
       stamp: '特別指導',
       visualHTML: '🏆',
       subtitle: `${uc.name} クラブハウス 特別クリニック`,
@@ -5749,6 +5759,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'facility',
       badge: 'STADIUM｜スタジアム移転問題',
+      image: 'assets/ev_stadium_move.webp',
       stamp: '老朽化が限界に',
       visualHTML: '🏟️',
       subtitle: `${uc.name} 本拠地`,
@@ -5764,6 +5775,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'press',
       badge: 'NAMING｜スタジアム命名権',
+      image: 'assets/ev_naming.webp',
       stamp: '2社からオファー',
       visualHTML: '🏟️',
       subtitle: `${uc.name} 本拠地`,
@@ -5810,6 +5822,7 @@ function triggerRandomPersonalEvent(forced = false, category = 'all', forcedType
     showEventCinema({
       theme: 'alert',
       badge: 'REPAIR｜施設の修繕費',
+      image: 'assets/ev_repair.webp',
       stamp: '台風の爪痕',
       visualHTML: '🔧',
       subtitle: `${uc.name} 施設管理`,
@@ -7058,7 +7071,18 @@ function finishRoundAfterUserMatch(userFix, gh, ga) {
   } else if (state.pendingTitleCelebration) {
     state.pendingTitleCelebration = false;
     const celebType = Math.random() < 0.5 ? 'legend_visit' : 'media_doc';
-    setTimeout(() => triggerRandomPersonalEvent(true, 'all', celebType), 360);
+    setTimeout(() => showEventCinema({
+      theme: 'awaken',
+      badge: 'CHAMPIONS｜J1リーグ優勝',
+      stamp: '優勝!!',
+      visualHTML: '🏆',
+      image: 'assets/ev_champion.webp',
+      subtitle: `${uc.name} リーグ制覇`,
+      title: `${uc.short}、J1リーグ優勝！`,
+      dialogue: `「長いシーズンの戦いを制し、${uc.name}がついにリーグの頂点に立った！スタジアムは歓喜に包まれ、街中がお祭り騒ぎになっている。」`,
+      chips: [`${state.season}シーズン チャンピオン`, 'タイトル獲得'],
+      actions: [{ label: '歓喜に浸る', primary: true, onClick: () => setTimeout(() => triggerRandomPersonalEvent(true, 'all', celebType), 120) }]
+    }), 360);
   } else if (abroadReturned && state.round <= 38) {
     setTimeout(() => showEventCinema({
       theme: 'awaken',
@@ -8883,6 +8907,7 @@ function renderClubTab(uc) {
     showEventCinema({
       theme: 'facility',
       badge: 'CLUB INVESTMENT｜施設完成セレモニー',
+      image: 'assets/ev_facility.webp',
       stamp: `Lv.${newLv} 完成`,
       visualHTML: '🏟️',
       subtitle: `${uc.name} クラブインフラ強化`,

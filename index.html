@@ -242,6 +242,27 @@
       #tab-table table { font-size: 11px; }
       #tab-table th, #tab-table td { padding: 6px 3px; }
     }
+  
+    /* PC・タブレット最適化：画面幅に応じて全体を拡大し、余白を減らす */
+    @media (min-width: 768px) {
+      html { font-size: 17px; }
+    }
+    @media (min-width: 1024px) {
+      html { font-size: 18px; }
+      .max-w-7xl { max-width: 82rem; }
+    }
+    @media (min-width: 1440px) {
+      html { font-size: 19.5px; }
+      .max-w-7xl { max-width: 84rem; }
+    }
+    @media (min-width: 1920px) {
+      html { font-size: 21px; }
+      .max-w-7xl { max-width: 86rem; }
+    }
+    /* PCでは挿絵の高さ制限を外し、比率のまま全体を見せる（上下の見切れ防止） */
+    @media (min-width: 768px) {
+      [class*="aspect-"] { max-height: none !important; }
+    }
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-rose-600 selection:text-white">
